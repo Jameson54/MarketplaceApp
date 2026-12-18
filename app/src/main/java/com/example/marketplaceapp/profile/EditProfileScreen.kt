@@ -17,11 +17,9 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.marketplaceapp.MarketplaceApplication
-import com.example.marketplaceapp.ui.components.ScreenTopBarTitle
-import com.example.marketplaceapp.ui.components.SectionCard
-import com.example.marketplaceapp.ui.components.ServerChip
-import com.example.marketplaceapp.ui.components.StatusMessage
+import com.example.marketplaceapp.ui.components.*
 import com.example.marketplaceapp.ui.icons.AppIcons
+import com.example.marketplaceapp.ui.theme.*
 import com.example.marketplaceapp.util.GameServers
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -84,7 +82,7 @@ fun EditProfileScreen(
     val fieldShape = RoundedCornerShape(12.dp)
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = ObsidianBg,
         topBar = {
             Column {
                 TopAppBar(
@@ -94,15 +92,14 @@ fun EditProfileScreen(
                             Icon(
                                 imageVector = AppIcons.ArrowBack,
                                 contentDescription = "Назад",
-                                modifier = Modifier.size(22.dp)
+                                modifier = Modifier.size(22.dp),
+                                tint = TextPrimary
                             )
                         }
                     },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surface
-                    )
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = CarbonSurface)
                 )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+                HorizontalDivider(color = CarbonBorder)
             }
         }
     ) { padding ->
@@ -111,11 +108,14 @@ fun EditProfileScreen(
                 .fillMaxSize()
                 .padding(padding)
         ) {
+            StreetCanvasBackground(Modifier.matchParentSize())
+
             when {
                 uiState.isLoading && uiState.user == null -> {
                     CircularProgressIndicator(
                         modifier = Modifier.align(Alignment.Center),
-                        strokeWidth = 2.5.dp
+                        strokeWidth = 2.5.dp,
+                        color = BrandGold
                     )
                 }
                 else -> {
@@ -133,13 +133,18 @@ fun EditProfileScreen(
                             )
                         }
 
-                        SectionCard(title = "Основное", icon = AppIcons.Profile) {
+                        SectionCard(
+                            title = "Основное",
+                            eyebrow = "Игрок",
+                            icon = AppIcons.Profile,
+                            accentColor = BrandGold
+                        ) {
                             OutlinedTextField(
                                 value = nickname,
                                 onValueChange = { nickname = it },
                                 label = { Text("Никнейм") },
                                 leadingIcon = {
-                                    Icon(AppIcons.Gamepad, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Icon(AppIcons.Gamepad, contentDescription = null, modifier = Modifier.size(18.dp), tint = BrandGold)
                                 },
                                 shape = fieldShape,
                                 modifier = Modifier.fillMaxWidth(),
@@ -153,7 +158,7 @@ fun EditProfileScreen(
                                 label = { Text("Телефон в игре") },
                                 placeholder = { Text("555-1234") },
                                 leadingIcon = {
-                                    Icon(AppIcons.Phone, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Icon(AppIcons.Phone, contentDescription = null, modifier = Modifier.size(18.dp), tint = BrandGold)
                                 },
                                 shape = fieldShape,
                                 modifier = Modifier.fillMaxWidth(),
@@ -162,11 +167,16 @@ fun EditProfileScreen(
                             )
                         }
 
-                        SectionCard(title = "Контакты", icon = AppIcons.Link) {
+                        SectionCard(
+                            title = "Контакты",
+                            eyebrow = "Связь",
+                            icon = AppIcons.Link,
+                            accentColor = AccentCyan
+                        ) {
                             Text(
                                 text = "Пустое поле — оставить без изменений",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                color = TextSecondary,
                                 textAlign = TextAlign.Start
                             )
                             Spacer(Modifier.height(8.dp))
@@ -176,7 +186,7 @@ fun EditProfileScreen(
                                 label = { Text("ВКонтакте") },
                                 placeholder = { Text("https://vk.com/...") },
                                 leadingIcon = {
-                                    Icon(AppIcons.Link, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Icon(AppIcons.Link, contentDescription = null, modifier = Modifier.size(18.dp), tint = AccentCyan)
                                 },
                                 shape = fieldShape,
                                 modifier = Modifier.fillMaxWidth(),
@@ -190,7 +200,7 @@ fun EditProfileScreen(
                                 label = { Text("Discord") },
                                 placeholder = { Text("username") },
                                 leadingIcon = {
-                                    Icon(AppIcons.Chat, contentDescription = null, modifier = Modifier.size(18.dp))
+                                    Icon(AppIcons.Chat, contentDescription = null, modifier = Modifier.size(18.dp), tint = AccentViolet)
                                 },
                                 shape = fieldShape,
                                 modifier = Modifier.fillMaxWidth(),
@@ -199,7 +209,12 @@ fun EditProfileScreen(
                             )
                         }
 
-                        SectionCard(title = "Серверы", icon = AppIcons.Server) {
+                        SectionCard(
+                            title = "Серверы",
+                            eyebrow = "Доступ",
+                            icon = AppIcons.Server,
+                            accentColor = OnlineGreen
+                        ) {
                             GameServers.ALL.chunked(3).forEach { row ->
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
@@ -214,6 +229,7 @@ fun EditProfileScreen(
                                         )
                                     }
                                 }
+                                Spacer(Modifier.height(6.dp))
                             }
                         }
 
@@ -221,7 +237,8 @@ fun EditProfileScreen(
                             StatusMessage(message = error, isError = true)
                         }
 
-                        Button(
+                        HasslePrimaryButton(
+                            text = "Сохранить изменения",
                             onClick = {
                                 viewModel.onEvent(
                                     EditProfileEvent.UpdateProfile(
@@ -235,21 +252,9 @@ fun EditProfileScreen(
                                 )
                             },
                             enabled = uiState.canEdit && !uiState.isSaving && nickname.isNotBlank(),
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(50.dp)
-                        ) {
-                            if (uiState.isSaving) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(20.dp),
-                                    strokeWidth = 2.dp,
-                                    color = MaterialTheme.colorScheme.onPrimary
-                                )
-                            } else {
-                                Text("Сохранить изменения")
-                            }
-                        }
+                            isLoading = uiState.isSaving,
+                            icon = AppIcons.Edit
+                        )
                     }
                 }
             }

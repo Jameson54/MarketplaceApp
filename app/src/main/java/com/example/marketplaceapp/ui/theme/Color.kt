@@ -1,35 +1,55 @@
 package com.example.marketplaceapp.ui.theme
 
 import androidx.compose.ui.graphics.Color
+import com.example.marketplaceapp.data.model.PropertyCategories
 
-// Light palette — Slate & Emerald-Teal
-val TealPrimary = Color(0xFF0F766E)
-val TealContainer = Color(0xFFCCFBF1)
-val TealOnContainer = Color(0xFF115E59)
-val AmberAccent = Color(0xFFB45309)
-val AmberContainer = Color(0xFFFEF3C7)
-val AmberOnContainer = Color(0xFF78350F)
-val LightBackground = Color(0xFFF4F6F8)
-val LightSurface = Color(0xFFFFFFFF)
-val LightSurfaceVariant = Color(0xFFEDF2F7)
-val LightOnSurface = Color(0xFF0F172A)
-val LightOnSurfaceMuted = Color(0xFF64748B)
-val LightOutline = Color(0xFFCBD5E1)
-val LightError = Color(0xFFDC2626)
-val LightErrorContainer = Color(0xFFFEE2E2)
+// Hassle-inspired Obsidian & Brand Gold gaming palette
+val ObsidianBg = Color(0xFF0A0A0D)
+val ObsidianVioletBg = Color(0xFF0E0A14)
+val CarbonSurface = Color(0xFF151519)
+val CarbonElevated = Color(0xFF1E1E24)
+val CarbonBorder = Color(0xFF2D2D36)
+val CarbonBorderSubtle = Color(0xFF22222A)
 
-// Dark palette — Obsidian & Mint-Teal
-val MintPrimary = Color(0xFF2DD4BF)
-val MintOnPrimary = Color(0xFF042F2E)
-val MintContainer = Color(0xFF113E3B)
-val MintOnContainer = Color(0xFF99F6E4)
-val GoldAccent = Color(0xFFFBBF24)
-val GoldOnAccent = Color(0xFF3B2200)
-val DarkBackground = Color(0xFF0B1117)
-val DarkSurface = Color(0xFF131B24)
-val DarkSurfaceVariant = Color(0xFF1B2634)
-val DarkOnSurface = Color(0xFFF1F5F9)
-val DarkOnSurfaceMuted = Color(0xFF94A3B8)
-val DarkOutline = Color(0xFF2E3D4F)
-val DarkError = Color(0xFFF87171)
-val DarkErrorContainer = Color(0xFF451A1A)
+val BrandGold = Color(0xFFFFB110)
+val BrandGoldBright = Color(0xFFFFD786)
+val BrandGoldDeep = Color(0xFFE08B00)
+val BrandGoldTint = Color(0xFF2A200C)
+
+val StreetCrimson = Color(0xFFD9261C)
+val StreetCrimsonDark = Color(0xFF8C140E)
+val StreetCrimsonTint = Color(0xFF2A1112)
+
+val OnlineGreen = Color(0xFF22C55E)
+val OnlineGreenTint = Color(0xFF0E2618)
+
+val AccentViolet = Color(0xFFAD6DED)
+val AccentVioletTint = Color(0xFF221633)
+
+val AccentCyan = Color(0xFF38BDF8)
+val AccentCyanTint = Color(0xFF0E2533)
+
+val AccentOrange = Color(0xFFFF7A1A)
+val AccentOrangeTint = Color(0xFF2E1A0D)
+
+val TextPrimary = Color(0xFFF6F4EE)
+val TextSecondary = Color(0xFF9E9A92)
+val TextOnGold = Color(0xFF0E0B04)
+
+fun categoryAccentColor(key: String): Color = when (key) {
+    PropertyCategories.HOUSE -> BrandGold
+    PropertyCategories.GARDEN -> OnlineGreen
+    PropertyCategories.APARTMENT -> AccentCyan
+    PropertyCategories.GARAGE -> AccentOrange
+    PropertyCategories.BUSINESS -> AccentViolet
+    else -> BrandGold
+}
+
+fun categoryTintColor(key: String): Color = when (key) {
+    PropertyCategories.HOUSE -> BrandGoldTint
+    PropertyCategories.GARDEN -> OnlineGreenTint
+    PropertyCategories.APARTMENT -> AccentCyanTint
+    PropertyCategories.GARAGE -> AccentOrangeTint
+    PropertyCategories.BUSINESS -> AccentVioletTint
+    else -> BrandGoldTint
+}

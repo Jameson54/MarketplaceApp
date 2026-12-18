@@ -11,7 +11,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -20,6 +23,7 @@ import com.example.marketplaceapp.data.api.RetrofitClient
 import com.example.marketplaceapp.data.model.ListingDto
 import com.example.marketplaceapp.data.model.PropertyCategories
 import com.example.marketplaceapp.ui.icons.AppIcons
+import com.example.marketplaceapp.ui.theme.*
 import com.example.marketplaceapp.util.PriceFormatter
 
 @Composable
@@ -36,6 +40,8 @@ fun ListingCard(
     val category = listing.category.orEmpty()
     val categoryLabel = if (category.isBlank()) "Объявление" else PropertyCategories.label(category)
     val categoryIcon = AppIcons.forCategory(category)
+    val accent = categoryAccentColor(category)
+    val tint = categoryTintColor(category)
     val formattedPrice = PriceFormatter.formatDisplayOrPrice(
         priceDisplay = listing.priceDisplay,
         price = listing.price
@@ -58,168 +64,190 @@ fun ListingCard(
                 expanded = !expanded
             },
         shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
-        tonalElevation = 1.dp
+        color = CarbonSurface,
+        border = BorderStroke(1.dp, CarbonBorder)
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
-            if (mediaUrl != null && listing.mediaType == "photo") {
-                AsyncImage(
-                    model = mediaUrl,
-                    contentDescription = listing.title ?: "Фото объявления",
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(172.dp)
-                        .clip(RoundedCornerShape(12.dp)),
-                    contentScale = ContentScale.Crop
-                )
-                Spacer(modifier = Modifier.height(10.dp))
-            } else if (mediaUrl != null && listing.mediaType == "video") {
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
-                        .padding(horizontal = 10.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Icon(
-                        imageVector = AppIcons.Video,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                        tint = MaterialTheme.colorScheme.primary
+        Row(modifier = Modifier.height(IntrinsicSize.Min)) {
+            // Цветная вертикальная полоса категории по левому краю
+            Box(
+                modifier = Modifier
+                    .width(4.dp)
+                    .fillMaxHeight()
+                    .background(
+                        Brush.verticalGradient(listOf(accent, accent.copy(alpha = 0.25f)))
                     )
-                    Text(
-                        text = "Прикреплено видео",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Spacer(modifier = Modifier.height(8.dp))
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f))
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
-                    Icon(
-                        imageVector = categoryIcon,
-                        contentDescription = null,
-                        modifier = Modifier.size(14.dp),
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                    Text(
-                        text = categoryLabel,
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer
-                    )
-                }
-
-                if (showDeleteButton && onDelete != null) {
-                    IconButton(
-                        onClick = { listing.id?.let { onDelete(it) } },
-                        modifier = Modifier.size(32.dp)
-                    ) {
-                        Icon(
-                            imageVector = AppIcons.Delete,
-                            contentDescription = "Удалить",
-                            modifier = Modifier.size(18.dp),
-                            tint = MaterialTheme.colorScheme.error
-                        )
-                    }
-                } else if (!listing.listingServer.isNullOrBlank()) {
-                    Text(
-                        text = "S-${listing.listingServer}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Text(
-                text = listing.title ?: "Без названия",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = if (expanded) Int.MAX_VALUE else 1,
-                overflow = TextOverflow.Ellipsis
             )
 
-            if (!listing.description.isNullOrBlank()) {
-                Spacer(modifier = Modifier.height(4.dp))
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(14.dp)
+            ) {
+                if (mediaUrl != null && listing.mediaType == "photo") {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(176.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                    ) {
+                        AsyncImage(
+                            model = mediaUrl,
+                            contentDescription = listing.title ?: "Фото объявления",
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Crop
+                        )
+                        // Тёмный нижний градиент + золотой бейдж цены поверх фото
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(64.dp)
+                                .align(Alignment.BottomCenter)
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(Color.Transparent, Color.Black.copy(alpha = 0.85f))
+                                    )
+                                )
+                        )
+                        TagPill(
+                            text = formattedPrice,
+                            background = BrandGold,
+                            contentColor = TextOnGold,
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(10.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                } else if (mediaUrl != null && listing.mediaType == "video") {
+                    TagPill(
+                        text = "ВИДЕО ОБЗОР",
+                        background = AccentVioletTint,
+                        contentColor = AccentViolet,
+                        icon = AppIcons.Video
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        TagPill(
+                            text = categoryLabel,
+                            background = tint,
+                            contentColor = accent,
+                            icon = categoryIcon
+                        )
+                        if (!listing.listingServer.isNullOrBlank()) {
+                            TagPill(
+                                text = "${listing.listingServer} СЕРВЕР",
+                                background = CarbonElevated,
+                                contentColor = TextSecondary
+                            )
+                        }
+                    }
+
+                    if (showDeleteButton && onDelete != null) {
+                        IconButton(
+                            onClick = { listing.id?.let { onDelete(it) } },
+                            modifier = Modifier.size(30.dp)
+                        ) {
+                            Icon(
+                                imageVector = AppIcons.Delete,
+                                contentDescription = "Удалить",
+                                modifier = Modifier.size(18.dp),
+                                tint = StreetCrimson
+                            )
+                        }
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
                 Text(
-                    text = listing.description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = if (expanded) Int.MAX_VALUE else 2,
+                    text = listing.title ?: "Без названия",
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.ExtraBold
+                    ),
+                    color = TextPrimary,
+                    maxLines = if (expanded) Int.MAX_VALUE else 1,
                     overflow = TextOverflow.Ellipsis
                 )
-            }
 
-            Spacer(modifier = Modifier.height(12.dp))
-            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
-            Spacer(modifier = Modifier.height(10.dp))
+                if (!listing.description.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = listing.description,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextSecondary,
+                        maxLines = if (expanded) Int.MAX_VALUE else 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
 
-            Row(
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.fillMaxWidth()
-            ) {
+                Spacer(modifier = Modifier.height(12.dp))
+                HorizontalDivider(color = CarbonBorderSubtle)
+                Spacer(modifier = Modifier.height(10.dp))
+
                 Row(
+                    horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    if (showSeller) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        if (showSeller) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Icon(
+                                    imageVector = AppIcons.Profile,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(14.dp),
+                                    tint = BrandGold.copy(alpha = 0.85f)
+                                )
+                                Text(
+                                    text = listing.sellerNickname ?: "Неизвестно",
+                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
+                                    color = TextPrimary
+                                )
+                            }
+                        }
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Icon(
-                                imageVector = AppIcons.Profile,
-                                contentDescription = null,
+                                imageVector = AppIcons.Eye,
+                                contentDescription = "Просмотры",
                                 modifier = Modifier.size(14.dp),
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                tint = TextSecondary
                             )
                             Text(
-                                text = listing.sellerNickname ?: "Неизвестно",
+                                text = listing.viewsCount.toString(),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = TextSecondary
                             )
                         }
                     }
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Icon(
-                            imageVector = AppIcons.Eye,
-                            contentDescription = "Просмотры",
-                            modifier = Modifier.size(14.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            text = listing.viewsCount.toString(),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
 
-                Text(
-                    text = formattedPrice,
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.primary
-                )
+                    Text(
+                        text = formattedPrice,
+                        style = MaterialTheme.typography.titleSmall.copy(
+                            fontWeight = FontWeight.ExtraBold,
+                            fontStyle = FontStyle.Italic
+                        ),
+                        color = BrandGold
+                    )
+                }
             }
         }
     }

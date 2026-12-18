@@ -17,9 +17,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -30,6 +34,7 @@ import com.example.marketplaceapp.MarketplaceApplication
 import com.example.marketplaceapp.data.api.RetrofitClient
 import com.example.marketplaceapp.ui.components.*
 import com.example.marketplaceapp.ui.icons.AppIcons
+import com.example.marketplaceapp.ui.theme.*
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -69,25 +74,24 @@ fun ProfileScreen(
     }
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = ObsidianBg,
         topBar = {
             Column {
                 TopAppBar(
-                    title = { ScreenTopBarTitle("Профиль", "Аккаунт и настройки") },
+                    title = { ScreenTopBarTitle("Профиль игрока", "Карточка и управление") },
                     actions = {
                         IconButton(onClick = { viewModel.onEvent(ProfileEvent.LoadProfile(userId, force = true)) }) {
                             Icon(
                                 imageVector = AppIcons.Refresh,
                                 contentDescription = "Обновить",
-                                modifier = Modifier.size(20.dp)
+                                modifier = Modifier.size(20.dp),
+                                tint = BrandGold
                             )
                         }
                     },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surface
-                    )
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = CarbonSurface)
                 )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+                HorizontalDivider(color = CarbonBorder)
             }
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }
@@ -97,6 +101,11 @@ fun ProfileScreen(
                 .fillMaxSize()
                 .padding(padding)
         ) {
+            StreetCanvasBackground(
+                modifier = Modifier.matchParentSize(),
+                accentGlow = AccentViolet
+            )
+
             val user = uiState.user
             when {
                 uiState.isLoading && user == null -> {
@@ -119,6 +128,9 @@ fun ProfileScreen(
                             if (uiState.avatarVersion > 0L) "$base?v=${uiState.avatarVersion}" else base
                         }
                     }
+                    val serversCount = remember(user.servers) {
+                        user.servers.split(',').count { it.isNotBlank() }
+                    }
 
                     Column(
                         modifier = Modifier
@@ -127,22 +139,27 @@ fun ProfileScreen(
                             .verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
+                        // Hero карточка с золотой рамкой аватара
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(20.dp),
-                            color = MaterialTheme.colorScheme.surface,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
-                            tonalElevation = 1.dp
+                            color = Color.Transparent,
+                            border = BorderStroke(1.dp, BrandGold.copy(alpha = 0.45f))
                         ) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
+                                    .background(
+                                        Brush.verticalGradient(
+                                            listOf(BrandGoldTint.copy(alpha = 0.85f), CarbonSurface)
+                                        )
+                                    )
                                     .padding(20.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(92.dp)
+                                        .size(96.dp)
                                         .clickable { avatarLauncher.launch("image/*") },
                                     contentAlignment = Alignment.Center
                                 ) {
@@ -151,24 +168,25 @@ fun ProfileScreen(
                                             model = avatarModel,
                                             contentDescription = "Аватар",
                                             modifier = Modifier
-                                                .size(92.dp)
+                                                .size(96.dp)
                                                 .clip(CircleShape)
-                                                .border(2.dp, MaterialTheme.colorScheme.primary, CircleShape),
+                                                .border(2.5.dp, BrandGold, CircleShape),
                                             contentScale = ContentScale.Crop
                                         )
                                     } else {
                                         Box(
                                             modifier = Modifier
-                                                .size(92.dp)
+                                                .size(96.dp)
                                                 .clip(CircleShape)
-                                                .background(MaterialTheme.colorScheme.primaryContainer),
+                                                .background(CarbonElevated)
+                                                .border(2.5.dp, BrandGold, CircleShape),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Icon(
                                                 imageVector = AppIcons.Profile,
                                                 contentDescription = "Аватар",
-                                                modifier = Modifier.size(40.dp),
-                                                tint = MaterialTheme.colorScheme.primary
+                                                modifier = Modifier.size(42.dp),
+                                                tint = BrandGold
                                             )
                                         }
                                     }
@@ -177,37 +195,72 @@ fun ProfileScreen(
                                             .align(Alignment.BottomEnd)
                                             .size(30.dp)
                                             .clip(CircleShape)
-                                            .background(MaterialTheme.colorScheme.primary)
-                                            .border(2.dp, MaterialTheme.colorScheme.surface, CircleShape),
+                                            .background(BrandGold)
+                                            .border(2.dp, CarbonSurface, CircleShape),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
                                             imageVector = AppIcons.Camera,
                                             contentDescription = "Сменить фото",
                                             modifier = Modifier.size(15.dp),
-                                            tint = MaterialTheme.colorScheme.onPrimary
+                                            tint = TextOnGold
                                         )
                                     }
                                 }
                                 Spacer(Modifier.height(12.dp))
                                 Text(
-                                    text = user.nickname ?: "Гость",
+                                    text = (user.nickname ?: "ГОСТЬ").uppercase(),
                                     style = MaterialTheme.typography.headlineSmall,
-                                    color = MaterialTheme.colorScheme.onSurface
+                                    color = TextPrimary
                                 )
-                                Text(
-                                    text = "@${user.login}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
+                                Spacer(Modifier.height(6.dp))
+                                Row(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    TagPill(
+                                        text = "ID #${user.userId ?: userId}",
+                                        background = StreetCrimson,
+                                        contentColor = Color.White
+                                    )
+                                    TagPill(
+                                        text = "@${user.login}",
+                                        background = CarbonElevated,
+                                        contentColor = BrandGoldBright
+                                    )
+                                }
                                 if (uiState.isUpdating) {
                                     Spacer(Modifier.height(10.dp))
                                     CircularProgressIndicator(
                                         modifier = Modifier.size(20.dp),
-                                        strokeWidth = 2.dp
+                                        strokeWidth = 2.dp,
+                                        color = BrandGold
                                     )
                                 }
                             }
+                        }
+
+                        // Bento-статистика профиля
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            GamingStatCard(
+                                value = uiState.myListingsCount.toString(),
+                                label = "Объявления",
+                                accentColor = BrandGold,
+                                tintColor = BrandGoldTint,
+                                icon = AppIcons.Storefront,
+                                modifier = Modifier.weight(1f)
+                            )
+                            GamingStatCard(
+                                value = serversCount.toString(),
+                                label = "Серверы",
+                                accentColor = OnlineGreen,
+                                tintColor = OnlineGreenTint,
+                                icon = AppIcons.Server,
+                                modifier = Modifier.weight(1f)
+                            )
                         }
 
                         if (uiState.isOffline) {
@@ -217,46 +270,55 @@ fun ProfileScreen(
                             )
                         }
 
-                        SectionCard(title = "Контакты", icon = AppIcons.Phone) {
-                            InfoRow("Телефон", user.phone ?: "не указан", icon = AppIcons.Phone)
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
-                            InfoRow("ВКонтакте", user.vkLink ?: "не указан", icon = AppIcons.Link)
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
-                            InfoRow("Discord", user.discord ?: "не указан", icon = AppIcons.Chat)
+                        SectionCard(
+                            title = "Контакты",
+                            eyebrow = "Связь",
+                            icon = AppIcons.Phone,
+                            accentColor = AccentCyan
+                        ) {
+                            InfoRow("Телефон", user.phone ?: "не указан", icon = AppIcons.Phone, accentColor = AccentCyan)
+                            HorizontalDivider(color = CarbonBorderSubtle)
+                            InfoRow("ВКонтакте", user.vkLink ?: "не указан", icon = AppIcons.Link, accentColor = AccentCyan)
+                            HorizontalDivider(color = CarbonBorderSubtle)
+                            InfoRow("Discord", user.discord ?: "не указан", icon = AppIcons.Chat, accentColor = AccentViolet)
                         }
 
-                        SectionCard(title = "Игровая информация", icon = AppIcons.Gamepad) {
-                            InfoRow("Серверы", user.servers.ifBlank { "не выбраны" }, icon = AppIcons.Server)
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
-                            InfoRow("Мои объявления", uiState.myListingsCount.toString(), icon = AppIcons.Storefront)
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
-                            InfoRow("Логин", user.login, icon = AppIcons.Profile)
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
-                            InfoRow("ID пользователя", user.userId.toString())
+                        SectionCard(
+                            title = "Игровая информация",
+                            eyebrow = "Аккаунт",
+                            icon = AppIcons.Gamepad,
+                            accentColor = BrandGold
+                        ) {
+                            InfoRow("Серверы", user.servers.ifBlank { "не выбраны" }, icon = AppIcons.Server, accentColor = OnlineGreen)
+                            HorizontalDivider(color = CarbonBorderSubtle)
+                            InfoRow("Логин", user.login, icon = AppIcons.Profile, accentColor = BrandGold)
                         }
 
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(16.dp),
-                            color = MaterialTheme.colorScheme.surface,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f))
+                            color = CarbonSurface,
+                            border = BorderStroke(1.dp, CarbonBorder)
                         ) {
                             Column {
                                 ProfileActionRow(
                                     title = "Редактировать профиль",
                                     icon = AppIcons.Edit,
+                                    accentColor = BrandGold,
                                     onClick = onEditClick
                                 )
-                                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+                                HorizontalDivider(color = CarbonBorderSubtle)
                                 ProfileActionRow(
                                     title = "Чат по серверам",
                                     icon = AppIcons.Chat,
+                                    accentColor = OnlineGreen,
                                     onClick = onChatClick
                                 )
-                                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+                                HorizontalDivider(color = CarbonBorderSubtle)
                                 ProfileActionRow(
                                     title = "Настройки и пароль",
                                     icon = AppIcons.Settings,
+                                    accentColor = AccentViolet,
                                     onClick = onSettingsClick
                                 )
                             }
@@ -265,7 +327,7 @@ fun ProfileScreen(
                         OutlinedButton(
                             onClick = onLogout,
                             shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = 0.5f)),
+                            border = BorderStroke(1.dp, StreetCrimson.copy(alpha = 0.6f)),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(48.dp)
@@ -274,10 +336,17 @@ fun ProfileScreen(
                                 imageVector = AppIcons.Logout,
                                 contentDescription = null,
                                 modifier = Modifier.size(18.dp),
-                                tint = MaterialTheme.colorScheme.error
+                                tint = StreetCrimson
                             )
                             Spacer(Modifier.width(8.dp))
-                            Text("Выйти из аккаунта", color = MaterialTheme.colorScheme.error)
+                            Text(
+                                text = "ВЫЙТИ ИЗ АККАУНТА",
+                                style = MaterialTheme.typography.labelMedium.copy(
+                                    fontStyle = FontStyle.Italic,
+                                    fontWeight = FontWeight.ExtraBold
+                                ),
+                                color = StreetCrimson
+                            )
                         }
                     }
                 }
@@ -290,6 +359,7 @@ fun ProfileScreen(
 private fun ProfileActionRow(
     title: String,
     icon: ImageVector,
+    accentColor: Color,
     onClick: () -> Unit
 ) {
     Row(
@@ -300,23 +370,31 @@ private fun ProfileActionRow(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            modifier = Modifier.size(20.dp),
-            tint = MaterialTheme.colorScheme.primary
-        )
+        Box(
+            modifier = Modifier
+                .size(32.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(accentColor.copy(alpha = 0.16f)),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                modifier = Modifier.size(17.dp),
+                tint = accentColor
+            )
+        }
         Text(
             text = title,
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurface,
+            style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+            color = TextPrimary,
             modifier = Modifier.weight(1f)
         )
         Icon(
             imageVector = AppIcons.ChevronRight,
             contentDescription = null,
             modifier = Modifier.size(18.dp),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant
+            tint = TextSecondary
         )
     }
 }

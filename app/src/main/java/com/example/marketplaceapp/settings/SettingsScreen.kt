@@ -18,6 +18,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.marketplaceapp.MarketplaceApplication
 import com.example.marketplaceapp.ui.components.*
 import com.example.marketplaceapp.ui.icons.AppIcons
+import com.example.marketplaceapp.ui.theme.*
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -74,7 +75,7 @@ fun SettingsScreen(
             newPassword.length >= SettingsViewModel.MIN_PASSWORD_LENGTH
 
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = ObsidianBg,
         topBar = {
             Column {
                 TopAppBar(
@@ -84,15 +85,14 @@ fun SettingsScreen(
                             Icon(
                                 imageVector = AppIcons.ArrowBack,
                                 contentDescription = "Назад",
-                                modifier = Modifier.size(22.dp)
+                                modifier = Modifier.size(22.dp),
+                                tint = TextPrimary
                             )
                         }
                     },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surface
-                    )
+                    colors = TopAppBarDefaults.topAppBarColors(containerColor = CarbonSurface)
                 )
-                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+                HorizontalDivider(color = CarbonBorder)
             }
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }
@@ -102,6 +102,11 @@ fun SettingsScreen(
                 .fillMaxSize()
                 .padding(padding)
         ) {
+            StreetCanvasBackground(
+                modifier = Modifier.matchParentSize(),
+                accentGlow = AccentViolet
+            )
+
             when {
                 uiState.isLoading && uiState.lastPasswordChange == null -> {
                     LoadingBox()
@@ -113,25 +118,45 @@ fun SettingsScreen(
                             .padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        SectionCard(title = "Безопасность", icon = AppIcons.Shield) {
+                        SectionCard(
+                            title = "Безопасность",
+                            eyebrow = "Защита",
+                            icon = AppIcons.Shield,
+                            accentColor = BrandGold
+                        ) {
+                            TagPill(
+                                text = when {
+                                    !uiState.hasPassword -> "ПАРОЛЬ НЕ ЗАДАН"
+                                    uiState.canChangePassword -> "СМЕНА ДОСТУПНА"
+                                    else -> "ОГРАНИЧЕНИЕ ${uiState.daysLeft} ДН."
+                                },
+                                background = if (!uiState.hasPassword || uiState.canChangePassword) {
+                                    OnlineGreenTint
+                                } else {
+                                    StreetCrimsonTint
+                                },
+                                contentColor = if (!uiState.hasPassword || uiState.canChangePassword) {
+                                    OnlineGreen
+                                } else {
+                                    StreetCrimson
+                                }
+                            )
+                            Spacer(Modifier.height(10.dp))
                             Text(
                                 text = when {
                                     !uiState.hasPassword ->
                                         "Пароль ещё не установлен — задайте его для защиты аккаунта."
                                     uiState.canChangePassword ->
-                                        "Смена пароля доступна сейчас."
+                                        "Вы можете обновить пароль прямо сейчас."
                                     else ->
-                                        "Следующая смена пароля будет доступна через ${uiState.daysLeft} дн. ($nextChangeDate)."
+                                        "Следующая смена пароля будет доступна $nextChangeDate."
                                 },
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = if (!uiState.hasPassword || uiState.canChangePassword) {
-                                    MaterialTheme.colorScheme.primary
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                }
+                                color = TextSecondary
                             )
                             Spacer(Modifier.height(14.dp))
-                            Button(
+                            HasslePrimaryButton(
+                                text = if (uiState.hasPassword) "Сменить пароль" else "Установить пароль",
                                 onClick = {
                                     oldPassword = ""
                                     newPassword = ""
@@ -139,27 +164,21 @@ fun SettingsScreen(
                                     showPasswordDialog = true
                                 },
                                 enabled = !uiState.isLoading && uiState.canChangePassword,
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(48.dp)
-                            ) {
-                                Icon(
-                                    imageVector = AppIcons.Lock,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                Text(if (uiState.hasPassword) "Сменить пароль" else "Установить пароль")
-                            }
+                                icon = AppIcons.Lock
+                            )
                         }
 
-                        SectionCard(title = "О приложении", icon = AppIcons.Settings) {
-                            InfoRow("Оформление", "Адаптивное (система)")
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
-                            InfoRow("Офлайн-кэш", "Room + DataStore")
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
-                            InfoRow("Версия", "1.0")
+                        SectionCard(
+                            title = "О платформе",
+                            eyebrow = "Hassle Market",
+                            icon = AppIcons.Settings,
+                            accentColor = AccentViolet
+                        ) {
+                            InfoRow("Стиль HUD", "Obsidian Gold", accentColor = BrandGold)
+                            HorizontalDivider(color = CarbonBorderSubtle)
+                            InfoRow("Офлайн-кэш", "Room v3 + DataStore", accentColor = OnlineGreen)
+                            HorizontalDivider(color = CarbonBorderSubtle)
+                            InfoRow("Версия", "1.0", accentColor = AccentViolet)
                         }
 
                         uiState.error?.let { error ->
@@ -176,7 +195,8 @@ fun SettingsScreen(
             if (showPasswordDialog) {
                 AlertDialog(
                     onDismissRequest = { showPasswordDialog = false },
-                    title = { Text("Смена пароля") },
+                    containerColor = CarbonSurface,
+                    title = { Text("СМЕНА ПАРОЛЯ", style = MaterialTheme.typography.titleLarge) },
                     text = {
                         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             if (uiState.hasPassword) {
@@ -193,7 +213,7 @@ fun SettingsScreen(
                                 Text(
                                     text = "Пароль ещё не установлен — задайте его для входа.",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    color = TextSecondary
                                 )
                             }
                             OutlinedTextField(
@@ -218,7 +238,7 @@ fun SettingsScreen(
                             if (confirmPassword.isNotBlank() && newPassword != confirmPassword) {
                                 Text(
                                     text = "Пароли не совпадают",
-                                    color = MaterialTheme.colorScheme.error,
+                                    color = StreetCrimson,
                                     style = MaterialTheme.typography.bodySmall
                                 )
                             }
@@ -232,10 +252,10 @@ fun SettingsScreen(
                                 )
                             },
                             enabled = passwordsMatch && !uiState.isLoading
-                        ) { Text("Сохранить") }
+                        ) { Text("СОХРАНИТЬ", color = BrandGold) }
                     },
                     dismissButton = {
-                        TextButton(onClick = { showPasswordDialog = false }) { Text("Отмена") }
+                        TextButton(onClick = { showPasswordDialog = false }) { Text("Отмена", color = TextSecondary) }
                     }
                 )
             }
