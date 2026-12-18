@@ -9,6 +9,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -27,32 +28,47 @@ class ChatViewModel(
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ChatUiState())
-    val uiState: StateFlow<ChatUiState> = _uiState
+    val uiState: StateFlow<ChatUiState> = _uiState.asStateFlow()
 
     private var userId: Long = 0L
     private var nickname: String = ""
     private var observerJob: Job? = null
+    private var refreshJob: Job? = null
     private var pollingJob: Job? = null
 
-    fun start(servers: String, userId: Long, nickname: String) {
+    private fun start(servers: String, userId: Long, nickname: String) {
         this.userId = userId
         this.nickname = nickname
 
         val parsed = parseServers(servers)
+        val currentSelected = _uiState.value.selectedServer
+        // Сохраняем текущий выбранный сервер при повороте экрана, если он остаётся в списке доступных
+        val nextSelected = if (currentSelected in parsed) {
+            currentSelected
+        } else {
+            parsed.firstOrNull().orEmpty()
+        }
+        val serverChanged = nextSelected != currentSelected
+
         _uiState.update {
             it.copy(
                 availableServers = parsed,
-                selectedServer = parsed.firstOrNull().orEmpty(),
-                messages = emptyList(),
+                selectedServer = nextSelected,
+                messages = if (serverChanged) emptyList() else it.messages,
                 error = null,
                 isOffline = false
             )
         }
-        observeSelectedServer()
-        startPolling()
+        if (serverChanged || observerJob == null) {
+            observeSelectedServer()
+            refresh()
+        }
+        if (pollingJob == null || pollingJob?.isActive != true) {
+            startPolling()
+        }
     }
 
-    fun selectServer(server: String) {
+    private fun selectServer(server: String) {
         if (_uiState.value.selectedServer == server) return
         _uiState.update {
             it.copy(
@@ -67,7 +83,7 @@ class ChatViewModel(
         refresh()
     }
 
-    fun sendMessage(text: String) {
+    private fun sendMessage(text: String) {
         val server = _uiState.value.selectedServer
         val trimmed = text.trim()
         if (server.isBlank() || trimmed.isBlank()) return
@@ -76,23 +92,22 @@ class ChatViewModel(
             when (val result = chatRepository.sendMessage(server, userId, nickname, trimmed)) {
                 is Result.Success -> refresh()
                 is Result.Error -> _uiState.update { it.copy(error = result.message) }
-                Result.Loading -> Unit
             }
         }
     }
 
-    fun refresh() {
+    private fun refresh() {
         val server = _uiState.value.selectedServer
         if (server.isBlank()) return
 
-        viewModelScope.launch {
+        refreshJob?.cancel()
+        refreshJob = viewModelScope.launch {
             when (val result = chatRepository.refreshMessages(server, userId)) {
                 is Result.Success -> {
-
+                    // Сообщения приходят реактивно из Room Flow (SSOT), включая офлайн-сообщения
                     if (_uiState.value.selectedServer == server) {
                         _uiState.update {
                             it.copy(
-                                messages = result.data,
                                 isLoading = false,
                                 error = null,
                                 isOffline = false
@@ -111,7 +126,6 @@ class ChatViewModel(
                         }
                     }
                 }
-                Result.Loading -> Unit
             }
         }
     }
@@ -144,12 +158,13 @@ class ChatViewModel(
         }
     }
 
-    fun clearError() {
+    private fun clearError() {
         _uiState.update { it.copy(error = null) }
     }
 
     override fun onCleared() {
         observerJob?.cancel()
+        refreshJob?.cancel()
         pollingJob?.cancel()
         super.onCleared()
     }

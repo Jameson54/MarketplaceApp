@@ -24,15 +24,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import coil.compose.AsyncImage
 import com.example.marketplaceapp.MarketplaceApplication
 import com.example.marketplaceapp.data.api.RetrofitClient
 import com.example.marketplaceapp.ui.components.*
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -50,29 +47,25 @@ fun ProfileScreen(
     })
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
+    val snackbarHostState = remember { SnackbarHostState() }
 
     val avatarLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
         if (uri != null) {
-            scope.launch(Dispatchers.IO) {
-                val file = File(context.cacheDir, "avatar_${System.currentTimeMillis()}.jpg")
-                try {
-                    context.contentResolver.openInputStream(uri)?.use { input ->
-                        file.outputStream().use { output -> input.copyTo(output) }
-                    }
-                    viewModel.onEvent(ProfileEvent.UploadAvatar(userId, file))
-                } catch (e: Exception) {
-
-                }
-            }
+            viewModel.onEvent(ProfileEvent.UploadAvatar(userId, uri))
         }
     }
 
     LaunchedEffect(userId) {
-        viewModel.onEvent(ProfileEvent.LoadProfile(userId))
+        viewModel.onEvent(ProfileEvent.LoadProfile(userId, force = false))
+    }
+
+    LaunchedEffect(uiState.error) {
+        uiState.error?.let { error ->
+            snackbarHostState.showSnackbar(message = error)
+            viewModel.onEvent(ProfileEvent.ClearError)
+        }
     }
 
     Scaffold(
@@ -80,7 +73,7 @@ fun ProfileScreen(
             TopAppBar(
                 title = { FestiveHeader("Профиль", "🎄 Ваши данные") },
                 actions = {
-                    IconButton(onClick = { viewModel.onEvent(ProfileEvent.LoadProfile(userId)) }) {
+                    IconButton(onClick = { viewModel.onEvent(ProfileEvent.LoadProfile(userId, force = true)) }) {
                         Text("🔄")
                     }
                 },
@@ -88,7 +81,8 @@ fun ProfileScreen(
                     containerColor = MaterialTheme.colorScheme.primaryContainer
                 )
             )
-        }
+        },
+        snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { padding ->
         Box(
             modifier = Modifier
@@ -106,11 +100,18 @@ fun ProfileScreen(
                     StatusMessage(
                         message = uiState.error ?: "Не удалось загрузить профиль",
                         isError = uiState.error != null,
-                        onRetry = { viewModel.onEvent(ProfileEvent.LoadProfile(userId)) },
+                        onRetry = { viewModel.onEvent(ProfileEvent.LoadProfile(userId, force = true)) },
                         modifier = Modifier.align(Alignment.Center)
                     )
                 }
                 else -> {
+                    val avatarModel = remember(user.avatarUrl, uiState.avatarVersion) {
+                        user.avatarUrl?.takeIf { it.isNotBlank() }?.let { raw ->
+                            val base = "${RetrofitClient.BASE_URL}${raw.trimStart('/')}"
+                            if (uiState.avatarVersion > 0L) "$base?v=${uiState.avatarVersion}" else base
+                        }
+                    }
+
                     Column(
                         modifier = Modifier
                             .fillMaxSize()
@@ -136,11 +137,9 @@ fun ProfileScreen(
                                         .clickable { avatarLauncher.launch("image/*") },
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    if (user.avatarUrl != null) {
+                                    if (avatarModel != null) {
                                         AsyncImage(
-                                            model = "${RetrofitClient.BASE_URL}" +
-                                                "${user.avatarUrl?.trimStart('/')}" +
-                                                "?t=${System.currentTimeMillis()}",
+                                            model = avatarModel,
                                             contentDescription = "Аватар",
                                             modifier = Modifier
                                                 .size(96.dp)
@@ -186,7 +185,7 @@ fun ProfileScreen(
                         if (uiState.isOffline) {
                             StatusMessage(
                                 message = "Нет сети — показаны сохранённые данные",
-                                onRetry = { viewModel.onEvent(ProfileEvent.LoadProfile(userId)) }
+                                onRetry = { viewModel.onEvent(ProfileEvent.LoadProfile(userId, force = true)) }
                             )
                         }
 
@@ -217,10 +216,6 @@ fun ProfileScreen(
                             onClick = onSettingsClick,
                             modifier = Modifier.fillMaxWidth()
                         ) { Text("⚙️ Настройки") }
-
-                        uiState.error?.let { error ->
-                            StatusMessage(message = error, isError = true)
-                        }
 
                         TextButton(
                             onClick = onLogout,

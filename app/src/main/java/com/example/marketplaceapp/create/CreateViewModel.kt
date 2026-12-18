@@ -1,5 +1,6 @@
 package com.example.marketplaceapp.create
 
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.marketplaceapp.data.Result
@@ -7,8 +8,9 @@ import com.example.marketplaceapp.data.model.CreateListingRequest
 import com.example.marketplaceapp.data.repository.ListingRepository
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.io.File
 
 data class CreateUiState(
     val isLoading: Boolean = false,
@@ -21,9 +23,9 @@ class CreateViewModel(
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(CreateUiState())
-    val uiState: StateFlow<CreateUiState> = _uiState
+    val uiState: StateFlow<CreateUiState> = _uiState.asStateFlow()
 
-    fun createListing(
+    private fun createListing(
         userId: Long,
         title: String,
         description: String,
@@ -31,11 +33,11 @@ class CreateViewModel(
         priceDisplay: String,
         category: String,
         server: String,
-        mediaFile: File?,
+        mediaUri: Uri?,
         mediaType: String?
     ) {
         if (title.isBlank() || description.isBlank() || price <= 0.0) {
-            _uiState.value = CreateUiState(error = "Заполните все поля и укажите цену")
+            _uiState.update { it.copy(error = "Заполните все поля и укажите цену") }
             return
         }
 
@@ -43,22 +45,21 @@ class CreateViewModel(
             _uiState.value = CreateUiState(isLoading = true)
 
             var mediaId: String? = null
-            if (mediaFile != null) {
-                when (val uploaded = listingRepository.uploadMedia(mediaFile, mediaType)) {
+            if (mediaUri != null) {
+                when (val uploaded = listingRepository.uploadMedia(mediaUri, mediaType)) {
                     is Result.Success -> mediaId = uploaded.data
                     is Result.Error -> {
                         _uiState.value = CreateUiState(error = uploaded.message)
                         return@launch
                     }
-                    Result.Loading -> Unit
                 }
             }
 
             val request = CreateListingRequest(
                 userId = userId,
                 category = category,
-                title = title,
-                description = description,
+                title = title.trim(),
+                description = description.trim(),
                 price = price,
                 priceDisplay = priceDisplay,
                 listingServer = server,
@@ -74,12 +75,15 @@ class CreateViewModel(
                 is Result.Error -> {
                     _uiState.value = CreateUiState(error = result.message)
                 }
-                Result.Loading -> Unit
             }
         }
     }
 
-    fun resetState() {
+    private fun clearError() {
+        _uiState.update { it.copy(error = null) }
+    }
+
+    private fun resetState() {
         _uiState.value = CreateUiState()
     }
 
@@ -93,9 +97,10 @@ class CreateViewModel(
                 priceDisplay = event.priceDisplay,
                 category = event.category,
                 server = event.server,
-                mediaFile = event.mediaFile,
+                mediaUri = event.mediaUri,
                 mediaType = event.mediaType
             )
+            CreateEvent.ClearError -> clearError()
             CreateEvent.ResetState -> resetState()
         }
     }
@@ -114,8 +119,9 @@ sealed interface CreateEvent {
         val priceDisplay: String,
         val category: String,
         val server: String,
-        val mediaFile: File?,
+        val mediaUri: Uri?,
         val mediaType: String?
     ) : CreateEvent
+    data object ClearError : CreateEvent
     data object ResetState : CreateEvent
 }

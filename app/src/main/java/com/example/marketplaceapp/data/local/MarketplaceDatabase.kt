@@ -11,9 +11,10 @@ import androidx.room.RoomDatabase
         ListingEntity::class,
         ChatMessageEntity::class,
         AppSettingEntity::class,
-        AppEventEntity::class
+        AppEventEntity::class,
+        CacheMetaEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 abstract class MarketplaceDatabase : RoomDatabase() {
@@ -23,6 +24,7 @@ abstract class MarketplaceDatabase : RoomDatabase() {
     abstract fun chatDao(): ChatDao
     abstract fun settingsDao(): SettingsDao
     abstract fun eventDao(): EventDao
+    abstract fun cacheMetaDao(): CacheMetaDao
 
     companion object {
         @Volatile

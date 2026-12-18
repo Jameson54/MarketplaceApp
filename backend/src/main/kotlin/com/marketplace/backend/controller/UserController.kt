@@ -27,10 +27,10 @@ class UserController(private val userService: UserService) {
     fun updateUser(
         @PathVariable userId: Long,
         @RequestBody request: UpdateUserRequest
-    ): ResponseEntity<UserDto> {
-        val updated = userService.updateUser(userId, request)
+    ): ResponseEntity<Any> {
+        val (updated, error) = userService.updateUser(userId, request)
         return if (updated != null) ResponseEntity.ok(updated)
-        else ResponseEntity.notFound().build()
+        else ResponseEntity.badRequest().body(mapOf("error" to (error ?: "Не удалось обновить профиль")))
     }
 
     @PutMapping("/{userId}/profile")

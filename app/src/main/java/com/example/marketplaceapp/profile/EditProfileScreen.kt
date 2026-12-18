@@ -17,10 +17,11 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.marketplaceapp.MarketplaceApplication
 import com.example.marketplaceapp.ui.components.FestiveHeader
-import com.example.marketplaceapp.ui.components.ServerChip
 import com.example.marketplaceapp.ui.components.SectionCard
+import com.example.marketplaceapp.ui.components.ServerChip
 import com.example.marketplaceapp.ui.components.SnowfallBackground
 import com.example.marketplaceapp.ui.components.StatusMessage
+import com.example.marketplaceapp.util.GameServers
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -37,6 +38,7 @@ fun EditProfileScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
+    var isFormInitialized by rememberSaveable { mutableStateOf(false) }
     var nickname by rememberSaveable { mutableStateOf("") }
     var phone by rememberSaveable { mutableStateOf("") }
     var vkLink by rememberSaveable { mutableStateOf("") }
@@ -59,13 +61,16 @@ fun EditProfileScreen(
         viewModel.onEvent(EditProfileEvent.Load(userId))
     }
 
+    // Инициализируем поля формы только один раз, чтобы поворот экрана не затирал несохранённый ввод
     LaunchedEffect(uiState.user) {
-        uiState.user?.let { user ->
+        val user = uiState.user
+        if (!isFormInitialized && user != null) {
             nickname = user.nickname.orEmpty()
             phone = user.phone.orEmpty()
             vkLink = user.vkLink.orEmpty()
             discord = user.discord.orEmpty()
             serversText = user.servers
+            isFormInitialized = true
         }
     }
 
@@ -108,13 +113,21 @@ fun EditProfileScreen(
                             .verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
+                        if (!uiState.canEdit && uiState.daysUntilEdit > 0) {
+                            StatusMessage(
+                                message = "Профиль можно редактировать раз в 14 дней. Осталось ${uiState.daysUntilEdit} дн.",
+                                isError = true
+                            )
+                        }
+
                         SectionCard(title = "Основное") {
                             OutlinedTextField(
                                 value = nickname,
                                 onValueChange = { nickname = it },
                                 label = { Text("Никнейм") },
                                 modifier = Modifier.fillMaxWidth(),
-                                singleLine = true
+                                singleLine = true,
+                                enabled = uiState.canEdit
                             )
                             Spacer(Modifier.height(8.dp))
                             OutlinedTextField(
@@ -123,7 +136,8 @@ fun EditProfileScreen(
                                 label = { Text("Телефон в игре") },
                                 placeholder = { Text("555-1234") },
                                 modifier = Modifier.fillMaxWidth(),
-                                singleLine = true
+                                singleLine = true,
+                                enabled = uiState.canEdit
                             )
                         }
 
@@ -141,7 +155,8 @@ fun EditProfileScreen(
                                 label = { Text("ВКонтакте") },
                                 placeholder = { Text("https://vk.com/...") },
                                 modifier = Modifier.fillMaxWidth(),
-                                singleLine = true
+                                singleLine = true,
+                                enabled = uiState.canEdit
                             )
                             Spacer(Modifier.height(8.dp))
                             OutlinedTextField(
@@ -150,12 +165,13 @@ fun EditProfileScreen(
                                 label = { Text("Discord") },
                                 placeholder = { Text("username#1234") },
                                 modifier = Modifier.fillMaxWidth(),
-                                singleLine = true
+                                singleLine = true,
+                                enabled = uiState.canEdit
                             )
                         }
 
                         SectionCard(title = "Серверы") {
-                            ALL_SERVERS.chunked(3).forEach { row ->
+                            GameServers.ALL.chunked(3).forEach { row ->
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
                                     horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -164,7 +180,7 @@ fun EditProfileScreen(
                                         ServerChip(
                                             server = server,
                                             selected = server in selectedServers,
-                                            onClick = { toggleServer(server) },
+                                            onClick = { if (uiState.canEdit) toggleServer(server) },
                                             modifier = Modifier.weight(1f)
                                         )
                                     }
@@ -189,7 +205,7 @@ fun EditProfileScreen(
                                     )
                                 )
                             },
-                            enabled = !uiState.isSaving && nickname.isNotBlank(),
+                            enabled = uiState.canEdit && !uiState.isSaving && nickname.isNotBlank(),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             if (uiState.isSaving) {
@@ -212,5 +228,3 @@ fun EditProfileScreen(
         }
     }
 }
-
-private val ALL_SERVERS: List<String> = (1..21).map { it.toString().padStart(2, '0') }

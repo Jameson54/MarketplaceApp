@@ -2,7 +2,7 @@ package com.example.marketplaceapp.session
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.marketplaceapp.data.SessionManager
+import com.example.marketplaceapp.data.repository.SessionRepository
 import com.example.marketplaceapp.data.repository.UserRepository
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,7 +22,7 @@ data class SessionUiState(
 }
 
 class SessionViewModel(
-    private val sessionManager: SessionManager,
+    private val sessionRepository: SessionRepository,
     private val userRepository: UserRepository
 ) : ViewModel() {
 
@@ -37,7 +37,7 @@ class SessionViewModel(
 
     private fun restoreSession() {
         viewModelScope.launch {
-            val savedId = sessionManager.getUserId()
+            val savedId = sessionRepository.getUserId()
             if (savedId == null || savedId <= 0) {
                 _uiState.update { it.copy(isLoading = false) }
                 return@launch
@@ -46,8 +46,8 @@ class SessionViewModel(
                 it.copy(
                     isLoading = false,
                     userId = savedId,
-                    nickname = sessionManager.getNickname().orEmpty(),
-                    servers = sessionManager.getServers().orEmpty()
+                    nickname = sessionRepository.getNickname().orEmpty(),
+                    servers = sessionRepository.getServers().orEmpty()
                 )
             }
             observeProfile(savedId)
@@ -56,7 +56,7 @@ class SessionViewModel(
 
     private fun login(userId: Long, nickname: String, servers: String) {
         viewModelScope.launch {
-            sessionManager.saveUser(userId, nickname, servers)
+            sessionRepository.saveUser(userId, nickname, servers)
             _uiState.update {
                 it.copy(
                     isLoading = false,
@@ -81,11 +81,11 @@ class SessionViewModel(
                     ?: _uiState.value.servers
                 _uiState.update { it.copy(nickname = nickname, servers = servers) }
 
-                if (nickname != sessionManager.getNickname()) {
-                    sessionManager.saveNickname(nickname)
+                if (nickname != sessionRepository.getNickname()) {
+                    sessionRepository.saveNickname(nickname)
                 }
-                if (servers != sessionManager.getServers()) {
-                    sessionManager.saveServers(servers)
+                if (servers != sessionRepository.getServers()) {
+                    sessionRepository.saveServers(servers)
                 }
             }
         }
@@ -95,7 +95,7 @@ class SessionViewModel(
         profileJob?.cancel()
         profileJob = null
         viewModelScope.launch {
-            sessionManager.clear()
+            sessionRepository.clear()
             _uiState.value = SessionUiState(isLoading = false)
         }
     }

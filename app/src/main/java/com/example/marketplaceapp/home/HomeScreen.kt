@@ -6,16 +6,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.marketplaceapp.MarketplaceApplication
-import com.example.marketplaceapp.components.ListingCard
 import com.example.marketplaceapp.ui.components.*
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -36,12 +34,13 @@ fun HomeScreen(
     var listingToDelete by rememberSaveable { mutableStateOf<Long?>(null) }
 
     LaunchedEffect(userId) {
-        viewModel.onEvent(HomeEvent.Load(userId))
+        viewModel.onEvent(HomeEvent.Load(userId, force = false))
     }
 
     LaunchedEffect(uiState.error) {
         uiState.error?.let { error ->
             snackbarHostState.showSnackbar(message = error)
+            viewModel.onEvent(HomeEvent.ClearError)
         }
     }
 
@@ -71,7 +70,7 @@ fun HomeScreen(
             TopAppBar(
                 title = { FestiveHeader("Главная", "🎄 Ваш профиль и объявления") },
                 actions = {
-                    IconButton(onClick = { viewModel.onEvent(HomeEvent.Load(userId)) }) {
+                    IconButton(onClick = { viewModel.onEvent(HomeEvent.Load(userId, force = true)) }) {
                         Text("🔄")
                     }
                 },
@@ -112,7 +111,7 @@ fun HomeScreen(
                         if (uiState.isOffline) {
                             StatusMessage(
                                 message = "Нет сети — показаны сохранённые данные",
-                                onRetry = { viewModel.onEvent(HomeEvent.Load(userId)) }
+                                onRetry = { viewModel.onEvent(HomeEvent.Load(userId, force = true)) }
                             )
                         }
 
@@ -120,13 +119,15 @@ fun HomeScreen(
                             if (uiState.listings.isEmpty()) {
                                 EmptyState(message = "У вас пока нет объявлений", emoji = "📭")
                             } else {
-                                uiState.listings.forEach { listing ->
-                                    ListingCard(
-                                        listing = listing,
-                                        showSeller = false,
-                                        showDeleteButton = true,
-                                        onDelete = { listingToDelete = it }
-                                    )
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    uiState.listings.forEach { listing ->
+                                        ListingCard(
+                                            listing = listing,
+                                            showSeller = false,
+                                            showDeleteButton = true,
+                                            onDelete = { listingToDelete = it }
+                                        )
+                                    }
                                 }
                             }
                         }

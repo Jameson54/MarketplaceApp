@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -27,7 +28,7 @@ class SettingsViewModel(
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(SettingsUiState())
-    val uiState: StateFlow<SettingsUiState> = _uiState
+    val uiState: StateFlow<SettingsUiState> = _uiState.asStateFlow()
 
     private val _effects = MutableSharedFlow<String>(extraBufferCapacity = 1)
     val effects: SharedFlow<String> = _effects.asSharedFlow()
@@ -36,7 +37,7 @@ class SettingsViewModel(
         _effects.tryEmit(message)
     }
 
-    fun load(userId: Long) {
+    private fun load(userId: Long) {
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null) }
 
@@ -60,7 +61,7 @@ class SettingsViewModel(
         }
     }
 
-    fun changePassword(userId: Long, oldPassword: String, newPassword: String) {
+    private fun changePassword(userId: Long, oldPassword: String, newPassword: String) {
         if (newPassword.length < MIN_PASSWORD_LENGTH) {
             val message = "Пароль минимум $MIN_PASSWORD_LENGTH символов"
             _uiState.update { it.copy(error = message) }
@@ -73,7 +74,6 @@ class SettingsViewModel(
 
             when (val result = settingsRepository.changePassword(userId, newPassword, oldPassword)) {
                 is Result.Success -> {
-
                     _uiState.update {
                         it.copy(
                             isLoading = false,
@@ -90,16 +90,15 @@ class SettingsViewModel(
                     _uiState.update { it.copy(isLoading = false, error = result.message) }
                     sendEffect(result.message)
                 }
-                Result.Loading -> Unit
             }
         }
     }
 
-    fun clearError() {
+    private fun clearError() {
         _uiState.update { it.copy(error = null) }
     }
 
-    fun resetSuccess() {
+    private fun resetSuccess() {
         _uiState.update { it.copy(isSuccess = false) }
     }
 

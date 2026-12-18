@@ -2,7 +2,9 @@ package com.example.marketplaceapp.chat
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -38,10 +40,17 @@ fun ChatScreen(
     })
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val listState = rememberLazyListState()
     var messageText by rememberSaveable { mutableStateOf("") }
 
     LaunchedEffect(userId, servers, nickname) {
         viewModel.onEvent(ChatEvent.Start(servers, userId, nickname))
+    }
+
+    LaunchedEffect(uiState.messages.size) {
+        if (uiState.messages.isNotEmpty()) {
+            listState.animateScrollToItem(uiState.messages.lastIndex)
+        }
     }
 
     Scaffold(
@@ -83,85 +92,91 @@ fun ChatScreen(
             } else {
                 Column(modifier = Modifier.fillMaxSize()) {
 
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    uiState.availableServers.forEach { server ->
-                        ServerChip(
-                            server = server,
-                            selected = server == uiState.selectedServer,
-                            onClick = { viewModel.onEvent(ChatEvent.SelectServer(server)) }
-                        )
-                    }
-                }
-
-                Box(modifier = Modifier.weight(1f)) {
-                    when {
-                        uiState.isLoading && uiState.messages.isEmpty() -> {
-                            LoadingBox()
-                        }
-                        uiState.messages.isEmpty() -> {
-                            EmptyState(
-                                message = "На сервере ${uiState.selectedServer} пока нет сообщений.\nНапишите первым! 🎁",
-                                emoji = "💬"
+                    LazyRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        items(
+                            items = uiState.availableServers,
+                            key = { it }
+                        ) { server ->
+                            ServerChip(
+                                server = server,
+                                selected = server == uiState.selectedServer,
+                                onClick = { viewModel.onEvent(ChatEvent.SelectServer(server)) }
                             )
                         }
-                        else -> {
-                            LazyColumn(
-                                modifier = Modifier.fillMaxSize(),
-                                contentPadding = PaddingValues(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                items(uiState.messages) { message ->
-                                    MessageBubble(message = message)
+                    }
+
+                    Box(modifier = Modifier.weight(1f)) {
+                        when {
+                            uiState.isLoading && uiState.messages.isEmpty() -> {
+                                LoadingBox()
+                            }
+                            uiState.messages.isEmpty() -> {
+                                EmptyState(
+                                    message = "На сервере ${uiState.selectedServer} пока нет сообщений.\nНапишите первым! 🎁",
+                                    emoji = "💬"
+                                )
+                            }
+                            else -> {
+                                LazyColumn(
+                                    state = listState,
+                                    modifier = Modifier.fillMaxSize(),
+                                    contentPadding = PaddingValues(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    items(
+                                        items = uiState.messages,
+                                        key = { msg -> msg.id ?: "${msg.timestamp}_${msg.userId}_${msg.text.hashCode()}" }
+                                    ) { message ->
+                                        MessageBubble(message = message)
+                                    }
                                 }
                             }
                         }
+
+                        uiState.error?.let { error ->
+                            StatusMessage(
+                                message = if (uiState.isOffline) {
+                                    "Нет сети — показаны сохранённые сообщения"
+                                } else {
+                                    error
+                                },
+                                isError = !uiState.isOffline,
+                                onRetry = { viewModel.onEvent(ChatEvent.Refresh) },
+                                modifier = Modifier.align(Alignment.BottomCenter)
+                            )
+                        }
                     }
 
-                    uiState.error?.let { error ->
-                        StatusMessage(
-                            message = if (uiState.isOffline) {
-                                "Нет сети — показаны сохранённые сообщения"
-                            } else {
-                                error
-                            },
-                            isError = !uiState.isOffline,
-                            onRetry = { viewModel.onEvent(ChatEvent.Refresh) },
-                            modifier = Modifier.align(Alignment.BottomCenter)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = messageText,
+                            onValueChange = { messageText = it },
+                            label = { Text("Сообщение") },
+                            modifier = Modifier.weight(1f),
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text)
                         )
+                        Button(
+                            onClick = {
+                                if (messageText.isNotBlank()) {
+                                    viewModel.onEvent(ChatEvent.SendMessage(messageText))
+                                    messageText = ""
+                                }
+                            },
+                            enabled = messageText.isNotBlank() && uiState.selectedServer.isNotBlank()
+                        ) { Text("➤") }
                     }
                 }
-
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    OutlinedTextField(
-                        value = messageText,
-                        onValueChange = { messageText = it },
-                        label = { Text("Сообщение") },
-                        modifier = Modifier.weight(1f),
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text)
-                    )
-                    Button(
-                        onClick = {
-                            if (messageText.isNotBlank()) {
-                                viewModel.onEvent(ChatEvent.SendMessage(messageText))
-                                messageText = ""
-                            }
-                        },
-                        enabled = messageText.isNotBlank() && uiState.selectedServer.isNotBlank()
-                    ) { Text("➤") }
-                }
-            }
             }
         }
     }

@@ -21,17 +21,27 @@ class UserService(private val userRepository: UserRepository) {
         return userRepository.existsById(userId)
     }
 
-    fun updateUser(userId: Long, request: UpdateUserRequest): UserDto? {
-        val user = userRepository.findById(userId).orElse(null) ?: return null
+    fun updateUser(userId: Long, request: UpdateUserRequest): Pair<UserDto?, String?> {
+        val user = userRepository.findById(userId).orElse(null)
+            ?: return null to "Пользователь не найден"
+
+        user.lastProfileUpdate?.let { lastUpdate ->
+            val daysSince = Duration.between(lastUpdate, LocalDateTime.now()).toDays()
+            if (daysSince < PROFILE_UPDATE_COOLDOWN_DAYS) {
+                val daysLeft = PROFILE_UPDATE_COOLDOWN_DAYS - daysSince
+                return null to "Следующее изменение профиля возможно через $daysLeft дн."
+            }
+        }
 
         request.nickname?.let { user.nickname = it }
         request.phone?.let { user.phone = it }
         request.vkLink?.let { user.vkLink = it }
         request.discord?.let { user.discord = it }
         request.servers?.let { user.servers = it }
+        user.lastProfileUpdate = LocalDateTime.now()
 
         val updated = userRepository.save(user)
-        return toDto(updated)
+        return toDto(updated) to null
     }
 
     fun updateProfileWithLimit(userId: Long, request: UpdateProfileRequest): Pair<UserDto?, String?> {

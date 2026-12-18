@@ -3,6 +3,7 @@ package com.marketplace.backend.service
 import com.marketplace.backend.dto.CreateListingRequest
 import com.marketplace.backend.dto.ListingDto
 import com.marketplace.backend.entity.Listing
+import com.marketplace.backend.entity.ListingView
 import com.marketplace.backend.repository.ListingRepository
 import com.marketplace.backend.repository.ListingViewRepository
 import com.marketplace.backend.repository.UserRepository
@@ -53,6 +54,14 @@ class ListingService(
 
     fun deleteListing(id: Long) {
         listingRepository.deleteById(id)
+    }
+
+    fun recordView(listingId: Long, userId: Long): Long {
+        val listingIdInt = listingId.toInt()
+        if (!listingViewRepository.existsByListingIdAndUserId(listingIdInt, userId)) {
+            listingViewRepository.save(ListingView(listingId = listingIdInt, userId = userId))
+        }
+        return listingViewRepository.countByListingId(listingIdInt)
     }
 
     private fun toDto(listing: Listing): ListingDto {

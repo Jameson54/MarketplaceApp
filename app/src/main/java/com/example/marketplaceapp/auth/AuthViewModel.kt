@@ -11,6 +11,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 enum class AuthStep {
@@ -33,7 +35,7 @@ class AuthViewModel(
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(AuthUiState())
-    val uiState: StateFlow<AuthUiState> = _uiState
+    val uiState: StateFlow<AuthUiState> = _uiState.asStateFlow()
 
     private val _effects = MutableSharedFlow<String>(extraBufferCapacity = 1)
     val effects: SharedFlow<String> = _effects.asSharedFlow()
@@ -52,49 +54,47 @@ class AuthViewModel(
         return null
     }
 
-    fun login(login: String, password: String) {
+    private fun login(login: String, password: String) {
         val normalizedLogin = login.trim()
         val validationError = validateLogin(normalizedLogin)
             ?: if (password.length < MIN_PASSWORD_LENGTH) {
                 "Пароль минимум $MIN_PASSWORD_LENGTH символов"
             } else null
         if (validationError != null) {
-            _uiState.value = _uiState.value.copy(error = validationError)
+            _uiState.update { it.copy(error = validationError) }
             sendEffect(validationError)
             return
         }
 
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true, error = null)
+            _uiState.update { it.copy(isLoading = true, error = null) }
             when (val result = authRepository.login(normalizedLogin, password)) {
                 is Result.Success -> {
                     val body = result.data
                     if (body.success && body.user != null) {
-                        _uiState.value = _uiState.value.copy(
-                            isLoading = false,
-                            user = body.user,
-                            userId = body.user.userId,
-                            step = AuthStep.COMPLETE
-                        )
+                        _uiState.update {
+                            it.copy(
+                                isLoading = false,
+                                user = body.user,
+                                userId = body.user.userId,
+                                step = AuthStep.COMPLETE
+                            )
+                        }
                         sendEffect("Добро пожаловать!")
                     } else {
-                        _uiState.value = _uiState.value.copy(
-                            isLoading = false,
-                            error = body.message
-                        )
+                        _uiState.update { it.copy(isLoading = false, error = body.message) }
                         sendEffect(body.message)
                     }
                 }
                 is Result.Error -> {
-                    _uiState.value = _uiState.value.copy(isLoading = false, error = result.message)
+                    _uiState.update { it.copy(isLoading = false, error = result.message) }
                     sendEffect(result.message)
                 }
-                Result.Loading -> Unit
             }
         }
     }
 
-    fun register(
+    private fun register(
         login: String,
         password: String,
         confirmPassword: String,
@@ -115,13 +115,13 @@ class AuthViewModel(
                 else -> null
             }
         if (error != null) {
-            _uiState.value = _uiState.value.copy(error = error)
+            _uiState.update { it.copy(error = error) }
             sendEffect(error)
             return
         }
 
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(isLoading = true, error = null)
+            _uiState.update { it.copy(isLoading = true, error = null) }
 
             val request = RegisterUserRequest(
                 login = normalizedLogin,
@@ -137,37 +137,38 @@ class AuthViewModel(
                 is Result.Success -> {
                     val body = result.data
                     if (body.success && body.user != null) {
-                        _uiState.value = _uiState.value.copy(
-                            isLoading = false,
-                            user = body.user,
-                            userId = body.user.userId,
-                            step = AuthStep.COMPLETE
-                        )
+                        _uiState.update {
+                            it.copy(
+                                isLoading = false,
+                                user = body.user,
+                                userId = body.user.userId,
+                                step = AuthStep.COMPLETE
+                            )
+                        }
                         sendEffect("Регистрация выполнена")
                     } else {
-                        _uiState.value = _uiState.value.copy(isLoading = false, error = body.message)
+                        _uiState.update { it.copy(isLoading = false, error = body.message) }
                         sendEffect(body.message)
                     }
                 }
                 is Result.Error -> {
-                    _uiState.value = _uiState.value.copy(isLoading = false, error = result.message)
+                    _uiState.update { it.copy(isLoading = false, error = result.message) }
                     sendEffect(result.message)
                 }
-                Result.Loading -> Unit
             }
         }
     }
 
-    fun showRegister() {
-        _uiState.value = _uiState.value.copy(step = AuthStep.REGISTER, error = null)
+    private fun showRegister() {
+        _uiState.update { it.copy(step = AuthStep.REGISTER, error = null) }
     }
 
-    fun showLogin() {
-        _uiState.value = _uiState.value.copy(step = AuthStep.LOGIN, error = null)
+    private fun showLogin() {
+        _uiState.update { it.copy(step = AuthStep.LOGIN, error = null) }
     }
 
-    fun resetError() {
-        _uiState.value = _uiState.value.copy(error = null)
+    private fun resetError() {
+        _uiState.update { it.copy(error = null) }
     }
 
     fun onEvent(event: AuthEvent) {

@@ -53,13 +53,18 @@ interface ApiService {
         @Query("category") category: String
     ): Response<List<ListingDto>>
 
+    @POST("api/listings/{id}/view")
+    suspend fun recordListingView(
+        @Path("id") id: Long,
+        @Query("userId") userId: Long
+    ): Response<Map<String, Long>>
+
     @DELETE("api/listings/{id}")
     suspend fun deleteListing(@Path("id") id: Long): Response<Void>
 
     @GET("api/chat/messages")
     suspend fun getChatMessages(
         @Query("server") server: String,
-
         @Query("userId") userId: Long? = null
     ): Response<List<ChatMessageDto>>
 

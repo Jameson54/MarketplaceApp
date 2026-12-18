@@ -29,6 +29,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
@@ -64,7 +65,7 @@ fun RootNavigation(
         val app = LocalContext.current.applicationContext as MarketplaceApplication
         viewModelFactory {
             initializer {
-                SessionViewModel(app.container.sessionManager, app.container.userRepository)
+                SessionViewModel(app.container.sessionRepository, app.container.userRepository)
             }
         }
     })
@@ -103,16 +104,17 @@ fun AppNavigation(
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
 
+    // 5 основных разделов по гайдлайнам Material 3; Настройки доступны из Профиля
     val navItems = listOf(
         BottomNavItem(Screen.Home, "Главная") { Screen.Home.createRoute(it) },
-        BottomNavItem(Screen.Listings, "Объявления") { Screen.Listings.createRoute(it) },
+        BottomNavItem(Screen.Listings, "Каталог") { Screen.Listings.createRoute(it) },
         BottomNavItem(Screen.Create, "Создать") { Screen.Create.createRoute(it) },
         BottomNavItem(Screen.Chat, "Чат") { Screen.Chat.createRoute(it, servers) },
-        BottomNavItem(Screen.Profile, "Профиль") { Screen.Profile.createRoute(it) },
-        BottomNavItem(Screen.Settings, "Настройки") { Screen.Settings.createRoute(it) }
+        BottomNavItem(Screen.Profile, "Профиль") { Screen.Profile.createRoute(it) }
     )
 
-    val showBottomBar = !Screen.matches(currentRoute, Screen.EditProfile)
+    val showBottomBar = !Screen.matches(currentRoute, Screen.EditProfile) &&
+        !Screen.matches(currentRoute, Screen.Settings)
 
     Scaffold(
         bottomBar = {
@@ -123,13 +125,15 @@ fun AppNavigation(
                             selected = Screen.matches(currentRoute, item.screen),
                             onClick = {
                                 navController.navigate(item.route(userId)) {
-                                    popUpTo(Screen.Home.createRoute(userId)) { saveState = true }
+                                    popUpTo(navController.graph.findStartDestination().id) {
+                                        saveState = true
+                                    }
                                     launchSingleTop = true
                                     restoreState = true
                                 }
                             },
                             icon = { Icon(item.screen.toIcon(), contentDescription = item.label) },
-                            label = { Text(item.label) },
+                            label = { Text(item.label, maxLines = 1) },
                             alwaysShowLabel = true
                         )
                     }
@@ -139,7 +143,7 @@ fun AppNavigation(
     ) { padding ->
         NavHost(
             navController = navController,
-            startDestination = Screen.Home.createRoute(userId),
+            startDestination = Screen.Home.route,
             modifier = Modifier.padding(padding)
         ) {
             composable(
@@ -208,9 +212,7 @@ fun AppNavigation(
             ) { entry ->
                 EditProfileScreen(
                     userId = entry.argumentId(userId),
-                    onSuccess = {
-                        navController.popBackStack()
-                    },
+                    onSuccess = { navController.popBackStack() },
                     onBack = { navController.popBackStack() }
                 )
             }

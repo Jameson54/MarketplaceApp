@@ -1,22 +1,26 @@
 package com.example.marketplaceapp.profile
 
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.marketplaceapp.data.Result
 import com.example.marketplaceapp.data.model.UserDto
 import com.example.marketplaceapp.data.repository.UserRepository
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.io.File
 
 data class ProfileUiState(
     val isLoading: Boolean = false,
     val isUpdating: Boolean = false,
     val user: UserDto? = null,
     val myListingsCount: Int = 0,
+    val avatarVersion: Long = 0L,
     val error: String? = null,
     val isOffline: Boolean = false
 )
@@ -26,30 +30,39 @@ class ProfileViewModel(
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ProfileUiState())
-    val uiState: StateFlow<ProfileUiState> = _uiState
+    val uiState: StateFlow<ProfileUiState> = _uiState.asStateFlow()
 
+    private var observingUserId: Long? = null
     private var userJob: Job? = null
     private var listingsJob: Job? = null
+    private var refreshJob: Job? = null
 
-    fun loadProfile(userId: Long) {
-        userJob?.cancel()
-        listingsJob?.cancel()
+    private fun loadProfile(userId: Long, force: Boolean) {
+        if (observingUserId != userId) {
+            observingUserId = userId
+            userJob?.cancel()
+            listingsJob?.cancel()
 
-        userJob = viewModelScope.launch {
-            userRepository.observeUser(userId).collect { user ->
-                _uiState.update { it.copy(user = user, isLoading = false) }
+            userJob = viewModelScope.launch {
+                userRepository.observeUser(userId).collect { user ->
+                    _uiState.update { it.copy(user = user, isLoading = false) }
+                }
+            }
+            listingsJob = viewModelScope.launch {
+                userRepository.observeUserListings(userId).collect { listings ->
+                    _uiState.update { it.copy(myListingsCount = listings.size) }
+                }
             }
         }
-        listingsJob = viewModelScope.launch {
-            userRepository.observeUserListings(userId).collect { listings ->
-                _uiState.update { it.copy(myListingsCount = listings.size) }
-            }
-        }
 
-        viewModelScope.launch {
+        refreshJob?.cancel()
+        refreshJob = viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null, isOffline = false) }
-            val userResult = userRepository.refreshUser(userId)
-            val listingsResult = userRepository.refreshUserListings(userId)
+            val (userResult, listingsResult) = coroutineScope {
+                val userDeferred = async { userRepository.refreshUser(userId, force = force) }
+                val listingsDeferred = async { userRepository.refreshUserListings(userId, force = force) }
+                userDeferred.await() to listingsDeferred.await()
+            }
 
             _uiState.update {
                 it.copy(
@@ -61,37 +74,42 @@ class ProfileViewModel(
         }
     }
 
-    fun uploadAvatar(userId: Long, file: File) {
+    private fun uploadAvatar(userId: Long, uri: Uri) {
         viewModelScope.launch {
             _uiState.update { it.copy(isUpdating = true, error = null) }
 
-            when (val result = userRepository.uploadAvatar(userId, file)) {
+            when (val result = userRepository.uploadAvatar(userId, uri)) {
                 is Result.Success -> {
-                    _uiState.update { it.copy(user = result.data, isUpdating = false) }
+                    _uiState.update {
+                        it.copy(
+                            user = result.data,
+                            avatarVersion = System.currentTimeMillis(),
+                            isUpdating = false
+                        )
+                    }
                 }
                 is Result.Error -> {
                     _uiState.update { it.copy(isUpdating = false, error = result.message) }
                 }
-                Result.Loading -> Unit
             }
         }
     }
 
-    fun clearError() {
+    private fun clearError() {
         _uiState.update { it.copy(error = null) }
     }
 
     fun onEvent(event: ProfileEvent) {
         when (event) {
-            is ProfileEvent.LoadProfile -> loadProfile(event.userId)
-            is ProfileEvent.UploadAvatar -> uploadAvatar(event.userId, event.file)
+            is ProfileEvent.LoadProfile -> loadProfile(event.userId, force = event.force)
+            is ProfileEvent.UploadAvatar -> uploadAvatar(event.userId, event.uri)
             ProfileEvent.ClearError -> clearError()
         }
     }
 }
 
 sealed interface ProfileEvent {
-    data class LoadProfile(val userId: Long) : ProfileEvent
-    data class UploadAvatar(val userId: Long, val file: File) : ProfileEvent
+    data class LoadProfile(val userId: Long, val force: Boolean = false) : ProfileEvent
+    data class UploadAvatar(val userId: Long, val uri: Uri) : ProfileEvent
     data object ClearError : ProfileEvent
 }

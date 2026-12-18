@@ -8,8 +8,11 @@ import com.example.marketplaceapp.data.model.UserDto
 import com.example.marketplaceapp.data.repository.ListingRepository
 import com.example.marketplaceapp.data.repository.UserRepository
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -27,34 +30,44 @@ class HomeViewModel(
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(HomeUiState())
-    val uiState: StateFlow<HomeUiState> = _uiState
+    val uiState: StateFlow<HomeUiState> = _uiState.asStateFlow()
 
+    private var observingUserId: Long? = null
     private var userJob: Job? = null
     private var listingsJob: Job? = null
+    private var refreshJob: Job? = null
 
-    fun load(userId: Long) {
-        userJob?.cancel()
-        listingsJob?.cancel()
+    private fun load(userId: Long, force: Boolean) {
+        if (observingUserId != userId) {
+            observingUserId = userId
+            userJob?.cancel()
+            listingsJob?.cancel()
 
-        userJob = viewModelScope.launch {
-            userRepository.observeUser(userId).collect { user ->
-                _uiState.update { it.copy(user = user) }
+            userJob = viewModelScope.launch {
+                userRepository.observeUser(userId).collect { user ->
+                    _uiState.update { it.copy(user = user) }
+                }
+            }
+            listingsJob = viewModelScope.launch {
+                userRepository.observeUserListings(userId).collect { items ->
+                    _uiState.update { it.copy(listings = items, isLoading = false) }
+                }
             }
         }
-        listingsJob = viewModelScope.launch {
-            userRepository.observeUserListings(userId).collect { items ->
-                _uiState.update { it.copy(listings = items, isLoading = false) }
-            }
-        }
 
-        viewModelScope.launch {
+        refreshJob?.cancel()
+        refreshJob = viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, error = null, isOffline = false) }
-            val userResult = userRepository.refreshUser(userId)
-            val listingsResult = userRepository.refreshUserListings(userId)
+            listingRepository.syncPendingListings()
 
-            var message: String? = null
-            if (userResult is Result.Error) message = userResult.message
-            if (message == null && listingsResult is Result.Error) message = listingsResult.message
+            val (userResult, listingsResult) = coroutineScope {
+                val userDeferred = async { userRepository.refreshUser(userId, force = force) }
+                val listingsDeferred = async { userRepository.refreshUserListings(userId, force = force) }
+                userDeferred.await() to listingsDeferred.await()
+            }
+
+            val message = (userResult as? Result.Error)?.message
+                ?: (listingsResult as? Result.Error)?.message
 
             _uiState.update {
                 it.copy(
@@ -66,27 +79,26 @@ class HomeViewModel(
         }
     }
 
-    fun deleteListing(id: Long, userId: Long) {
+    private fun deleteListing(id: Long, userId: Long) {
         viewModelScope.launch {
             when (val result = listingRepository.deleteListing(id)) {
                 is Result.Success -> {
-                    userRepository.refreshUserListings(userId)
+                    userRepository.refreshUserListings(userId, force = true)
                 }
                 is Result.Error -> {
                     _uiState.update { it.copy(error = result.message) }
                 }
-                Result.Loading -> Unit
             }
         }
     }
 
-    fun clearError() {
+    private fun clearError() {
         _uiState.update { it.copy(error = null) }
     }
 
     fun onEvent(event: HomeEvent) {
         when (event) {
-            is HomeEvent.Load -> load(event.userId)
+            is HomeEvent.Load -> load(event.userId, force = event.force)
             is HomeEvent.DeleteListing -> deleteListing(event.id, event.userId)
             HomeEvent.ClearError -> clearError()
         }
@@ -94,7 +106,7 @@ class HomeViewModel(
 }
 
 sealed interface HomeEvent {
-    data class Load(val userId: Long) : HomeEvent
+    data class Load(val userId: Long, val force: Boolean = false) : HomeEvent
     data class DeleteListing(val id: Long, val userId: Long) : HomeEvent
     data object ClearError : HomeEvent
 }

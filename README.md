@@ -54,7 +54,7 @@
 - DataStore Preferences — хранение сессии
 - Kotlin Coroutines / Flow
 - Coil — загрузка изображений
-- minSdk 24, targetSdk/compileSdk 34, JDK 17
+- minSdk 24, compileSdk 35, targetSdk 34, JDK 17
 
 **Backend**
 - Kotlin 2.3.21, Spring Boot 4.1.1 (Web MVC, Data JPA, Validation)
@@ -79,17 +79,16 @@ MarketplaceApp/
 │   ├── settings/                — настройки и смена пароля
 │   ├── session/                 — SessionViewModel (сессия пользователя)
 │   ├── navigation/              — маршруты Screen
-│   ├── components/              — переиспользуемые UI-компоненты
-│   ├── ui/                      — тема, общие компоненты, новогодние эффекты
+│   ├── ui/                      — тема, общие компоненты (включая ListingCard), новогодние эффекты
 │   ├── data/
 │   │   ├── api/                 — RetrofitClient, ApiService
 │   │   ├── model/               — DTO и категории
-│   │   ├── local/               — Room: Entities, DAO, MarketplaceDatabase
-│   │   ├── repository/          — Auth/User/Listing/Chat/SettingsRepository
+│   │   ├── local/               — Room v3: Entities, DAO, MarketplaceDatabase, CacheMeta (TTL)
+│   │   ├── repository/          — Session/Auth/User/Listing/Chat/SettingsRepository
 │   │   ├── SessionManager.kt    — сессия в DataStore
 │   │   └── Result.kt, NetworkError.kt
 │   ├── di/AppContainer.kt       — ручной DI
-│   └── util/                    — PriceFormatter, HashUtils
+│   └── util/                    — PriceFormatter, HashUtils, DateUtils, GameServers, MediaFileHelper
 ├── app/build.gradle.kts
 ├── build.gradle.kts
 └── ЗАПУСК_BACKEND.bat           — запуск backend одним кликом
@@ -163,7 +162,7 @@ Backend не хранит логин и пароль БД в репозитор�
 
 ### 3. Backend
 
-Самый простой способ — запустить `ЗАПУСК_BACKEND.bat` в корне Android-проекта (он вызывает `backend\start_backend.bat`). Скрипт подхватит `backend/.env`, освободит порт 8080, пересоберёт JAR и запустит сервер.
+Самый простой способ на Windows — запустить `ЗАПУСК_BACKEND.bat` в корне Android-проекта (он вызывает `backend\start_backend.bat`). На macOS/Linux — запустить `./backend/start_backend.sh`. Скрипт подхватит `backend/.env`, соберёт JAR и запустит сервер.
 
 Вручную (переменные `DB_URL`, `DB_USERNAME`, `DB_PASSWORD` должны быть заданы в окружении):
 
@@ -200,7 +199,7 @@ const val BASE_URL = "http://10.0.2.2:8080/"
 
 Готовый файл: `app/build/outputs/apk/debug/app-debug.apk`.
 
-> После обновления приложения с прежней версии локальная БД Room пересоздаётся (версия схемы 2, `fallbackToDestructiveMigration`), поэтому старый локальный кеш будет очищен.
+> После обновления приложения с прежней версии локальная БД Room пересоздаётся (версия схемы 3, `fallbackToDestructiveMigration`), поэтому старый локальный кеш будет очищен.
 
 ---
 
@@ -217,6 +216,7 @@ const val BASE_URL = "http://10.0.2.2:8080/"
 | POST | `/api/listings` | создание объявления |
 | GET | `/api/listings/user/{userId}` | объявления пользователя |
 | GET | `/api/listings/server?server=01&category=дом` | объявления сервера и категории |
+| POST | `/api/listings/{id}/view?userId={userId}` | регистрация уникального просмотра объявления |
 | DELETE | `/api/listings/{id}` | удаление объявления |
 | GET | `/api/chat/messages?server=01&userId={userId}` | сообщения чата сервера |
 | POST | `/api/chat/messages` | отправка сообщения |

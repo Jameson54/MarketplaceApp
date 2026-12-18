@@ -6,6 +6,7 @@ import androidx.room.PrimaryKey
 import com.example.marketplaceapp.data.model.ChatMessageDto
 import com.example.marketplaceapp.data.model.ListingDto
 import com.example.marketplaceapp.data.model.UserDto
+import com.example.marketplaceapp.util.DateUtils
 
 @Entity(tableName = "users", indices = [Index(value = ["login"], unique = true)])
 data class UserEntity(
@@ -41,7 +42,8 @@ data class UserEntity(
 
 fun UserDto.toEntity(
     passwordHash: String? = null,
-    passwordChangedAt: Long? = this.passwordChangedAt,
+    passwordChangedAt: Long? = this.passwordChangedAt ?: DateUtils.parseServerTimestamp(lastPasswordChange),
+    lastProfileUpdateMillis: Long? = DateUtils.parseServerTimestamp(lastProfileUpdate),
     isSynced: Boolean = true
 ): UserEntity = UserEntity(
     userId = userId ?: 0L,
@@ -55,13 +57,13 @@ fun UserDto.toEntity(
     registrationDate = registrationDate,
     passwordHash = passwordHash,
     passwordChangedAt = passwordChangedAt,
-    lastProfileUpdate = lastProfileUpdate?.toLongOrNull(),
+    lastProfileUpdate = lastProfileUpdateMillis,
     isSynced = isSynced
 )
 
 @Entity(tableName = "listings")
 data class ListingEntity(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @PrimaryKey val id: Long,
     val userId: Long? = null,
     val sellerNickname: String? = null,
     val title: String? = null,
@@ -94,7 +96,7 @@ data class ListingEntity(
 }
 
 fun ListingDto.toEntity(isSynced: Boolean = true): ListingEntity = ListingEntity(
-    id = id ?: 0,
+    id = id ?: -System.currentTimeMillis(),
     userId = userId,
     sellerNickname = sellerNickname,
     title = title,
@@ -112,7 +114,7 @@ fun ListingDto.toEntity(isSynced: Boolean = true): ListingEntity = ListingEntity
 
 @Entity(tableName = "chat_messages")
 data class ChatMessageEntity(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    @PrimaryKey val id: Long,
     val server: String,
     val userId: Long,
     val senderNickname: String,
@@ -134,7 +136,7 @@ data class ChatMessageEntity(
 }
 
 fun ChatMessageDto.toEntity(isSynced: Boolean = true): ChatMessageEntity = ChatMessageEntity(
-    id = id ?: 0,
+    id = id ?: -System.currentTimeMillis(),
     server = server,
     userId = userId,
     senderNickname = senderNickname,
@@ -159,4 +161,10 @@ data class AppEventEntity(
     val category: String? = null,
     val payload: String? = null,
     val createdAt: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "cache_meta")
+data class CacheMetaEntity(
+    @PrimaryKey val key: String,
+    val updatedAt: Long
 )

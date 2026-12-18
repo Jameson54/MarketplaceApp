@@ -6,9 +6,13 @@ import com.example.marketplaceapp.data.local.AppSettingEntity
 import com.example.marketplaceapp.data.local.SettingsDao
 import com.example.marketplaceapp.data.local.UserDao
 import com.example.marketplaceapp.data.model.ChangePasswordRequest
+import com.example.marketplaceapp.data.parseServerErrorMessage
+import com.example.marketplaceapp.data.toUserMessage
 import com.example.marketplaceapp.util.HashUtils
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import java.io.IOException
 import java.util.concurrent.TimeUnit
 
 class SettingsRepository(
@@ -65,10 +69,12 @@ class SettingsRepository(
             )
         }
 
-        if (oldPassword.isBlank()) return Result.Error("Введите текущий пароль")
         val currentHash = userDao.getPasswordHash(userId)
-        if (currentHash != null && currentHash != HashUtils.sha256(oldPassword)) {
-            return Result.Error("Неверный текущий пароль")
+        if (currentHash != null) {
+            if (oldPassword.isBlank()) return Result.Error("Введите текущий пароль")
+            if (currentHash != HashUtils.sha256(oldPassword)) {
+                return Result.Error("Неверный текущий пароль")
+            }
         }
 
         val now = System.currentTimeMillis()
@@ -92,14 +98,20 @@ class SettingsRepository(
                 eventLogger.log(userId, "password_changed")
                 Result.Success(Unit)
             } else {
-                val message = body?.message ?: "Не удалось сменить пароль (${response.code()})"
+                val message = body?.message ?: parseServerErrorMessage(
+                    response.errorBody()?.string(),
+                    "Не удалось сменить пароль (${response.code()})"
+                )
                 Result.Error(message, response.code())
             }
-        } catch (e: Exception) {
-
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: IOException) {
             persistLocal(isSynced = false)
             eventLogger.log(userId, "password_changed_offline")
             Result.Success(Unit)
+        } catch (e: Exception) {
+            Result.Error(e.toUserMessage("Не удалось сменить пароль"))
         }
     }
 

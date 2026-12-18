@@ -3,23 +3,20 @@ package com.example.marketplaceapp.listings
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.marketplaceapp.MarketplaceApplication
-import com.example.marketplaceapp.components.ListingCard
 import com.example.marketplaceapp.data.model.PropertyCategories
 import com.example.marketplaceapp.ui.components.*
+import com.example.marketplaceapp.util.GameServers
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -34,7 +31,6 @@ fun ListingsScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
-    val servers = remember { (1..21).map { it.toString().padStart(2, '0') } }
 
     var expandedCategory by rememberSaveable { mutableStateOf(false) }
     var expandedServer by rememberSaveable { mutableStateOf(false) }
@@ -42,14 +38,11 @@ fun ListingsScreen(
     LaunchedEffect(uiState.error) {
         uiState.error?.let { error ->
             snackbarHostState.showSnackbar(message = error)
+            viewModel.onEvent(ListingsEvent.ClearError)
         }
     }
 
-    val categoryLabel = buildString {
-        append(PropertyCategories.emoji(uiState.selectedCategory))
-        append(' ')
-        append(PropertyCategories.label(uiState.selectedCategory))
-    }.ifBlank { PropertyCategories.label(uiState.selectedCategory) }
+    val categoryLabel = PropertyCategories.display(uiState.selectedCategory)
 
     Scaffold(
         topBar = {
@@ -61,7 +54,7 @@ fun ListingsScreen(
                     )
                 },
                 actions = {
-                    IconButton(onClick = { viewModel.onEvent(ListingsEvent.Refresh) }) {
+                    IconButton(onClick = { viewModel.onEvent(ListingsEvent.Refresh(force = true)) }) {
                         Text("🔄")
                     }
                 },
@@ -106,9 +99,7 @@ fun ListingsScreen(
                             ExposedDropdownMenu(
                                 expanded = expandedCategory,
                                 onDismissRequest = { expandedCategory = false },
-                                modifier = Modifier
-                                    .heightIn(max = 240.dp)
-                                    .verticalScroll(rememberScrollState())
+                                modifier = Modifier.heightIn(max = 240.dp)
                             ) {
                                 PropertyCategories.all.forEach { category ->
                                     DropdownMenuItem(
@@ -145,7 +136,7 @@ fun ListingsScreen(
                                 onDismissRequest = { expandedServer = false },
                                 modifier = Modifier.heightIn(max = 300.dp)
                             ) {
-                                servers.forEach { server ->
+                                GameServers.ALL.forEach { server ->
                                     DropdownMenuItem(
                                         text = { Text("🌐 $server") },
                                         onClick = {
@@ -162,7 +153,7 @@ fun ListingsScreen(
                 if (uiState.isOffline) {
                     StatusMessage(
                         message = "Нет сети — показаны сохранённые объявления",
-                        onRetry = { viewModel.onEvent(ListingsEvent.Refresh) }
+                        onRetry = { viewModel.onEvent(ListingsEvent.Refresh(force = true)) }
                     )
                 }
 
@@ -173,7 +164,7 @@ fun ListingsScreen(
                         }
                         uiState.listings.isEmpty() -> {
                             EmptyState(
-                                message = "На сервере ${uiState.selectedServer} нет объявлений\nв категории «${categoryLabel}»"
+                                message = "На сервере ${uiState.selectedServer} нет объявлений\nв категории «$categoryLabel»"
                             )
                         }
                         else -> {
@@ -182,18 +173,24 @@ fun ListingsScreen(
                                 contentPadding = PaddingValues(8.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                item {
+                                item(key = "count_header") {
                                     Text(
                                         text = "Найдено: ${uiState.listings.size}",
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
-                                items(uiState.listings) { listing ->
+                                items(
+                                    items = uiState.listings,
+                                    key = { listing -> listing.id ?: listing.hashCode().toLong() }
+                                ) { listing ->
                                     ListingCard(
                                         listing = listing,
                                         showSeller = true,
-                                        showDeleteButton = false
+                                        showDeleteButton = false,
+                                        onCardClick = { listingId ->
+                                            viewModel.onEvent(ListingsEvent.RecordView(listingId, userId))
+                                        }
                                     )
                                 }
                             }

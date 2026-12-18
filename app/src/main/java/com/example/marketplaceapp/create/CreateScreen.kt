@@ -16,18 +16,16 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.marketplaceapp.MarketplaceApplication
 import com.example.marketplaceapp.data.model.PropertyCategories
 import com.example.marketplaceapp.ui.components.FestiveHeader
 import com.example.marketplaceapp.ui.components.SectionCard
 import com.example.marketplaceapp.ui.components.SnowfallBackground
 import com.example.marketplaceapp.ui.components.StatusMessage
+import com.example.marketplaceapp.util.GameServers
 import com.example.marketplaceapp.util.PriceFormatter
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -44,8 +42,7 @@ fun CreateScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
-    val context = LocalContext.current
+    val app = LocalContext.current.applicationContext as MarketplaceApplication
 
     var mediaUri by rememberSaveable { mutableStateOf<Uri?>(null) }
     var mediaType by rememberSaveable { mutableStateOf<String?>(null) }
@@ -54,12 +51,7 @@ fun CreateScreen(
         contract = ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
         if (uri != null) {
-            val mime = context.contentResolver.getType(uri)
-            mediaType = when {
-                mime?.startsWith("image/") == true -> "photo"
-                mime?.startsWith("video/") == true -> "video"
-                else -> null
-            }
+            mediaType = app.container.mediaFileHelper.detectMediaType(uri)
             mediaUri = uri
         }
     }
@@ -68,7 +60,7 @@ fun CreateScreen(
     var description by rememberSaveable { mutableStateOf("") }
     var priceText by rememberSaveable { mutableStateOf("") }
     var selectedCategory by rememberSaveable { mutableStateOf(PropertyCategories.HOUSE) }
-    var selectedServer by rememberSaveable { mutableStateOf(DEFAULT_SERVER) }
+    var selectedServer by rememberSaveable { mutableStateOf(GameServers.DEFAULT) }
     var expandedCategory by rememberSaveable { mutableStateOf(false) }
     var expandedServer by rememberSaveable { mutableStateOf(false) }
 
@@ -87,6 +79,7 @@ fun CreateScreen(
     LaunchedEffect(uiState.error) {
         uiState.error?.let { error ->
             snackbarHostState.showSnackbar(message = error)
+            viewModel.onEvent(CreateEvent.ClearError)
         }
     }
 
@@ -124,7 +117,7 @@ fun CreateScreen(
                         onExpandedChange = { expandedCategory = !expandedCategory }
                     ) {
                         OutlinedTextField(
-                            value = "${PropertyCategories.emoji(selectedCategory)} ${PropertyCategories.label(selectedCategory)}",
+                            value = PropertyCategories.display(selectedCategory),
                             onValueChange = {},
                             readOnly = true,
                             label = { Text("Категория") },
@@ -172,11 +165,9 @@ fun CreateScreen(
                         ExposedDropdownMenu(
                             expanded = expandedServer,
                             onDismissRequest = { expandedServer = false },
-                            modifier = Modifier
-                                .heightIn(max = 300.dp)
-                                .verticalScroll(rememberScrollState())
+                            modifier = Modifier.heightIn(max = 300.dp)
                         ) {
-                            ALL_SERVERS.forEach { server ->
+                            GameServers.ALL.forEach { server ->
                                 DropdownMenuItem(
                                     text = { Text("🌐 $server") },
                                     onClick = {
@@ -242,24 +233,19 @@ fun CreateScreen(
 
                 Button(
                     onClick = {
-                        val uri = mediaUri
-                        scope.launch(Dispatchers.IO) {
-
-                            val file: File? = uri?.let { copyToCache(context, it, mediaType) }
-                            viewModel.onEvent(
-                                CreateEvent.CreateListing(
-                                    userId = userId,
-                                    title = title,
-                                    description = description,
-                                    price = price,
-                                    priceDisplay = PriceFormatter.display(priceText),
-                                    category = selectedCategory,
-                                    server = selectedServer,
-                                    mediaFile = file,
-                                    mediaType = mediaType
-                                )
+                        viewModel.onEvent(
+                            CreateEvent.CreateListing(
+                                userId = userId,
+                                title = title,
+                                description = description,
+                                price = price,
+                                priceDisplay = PriceFormatter.display(priceText),
+                                category = selectedCategory,
+                                server = selectedServer,
+                                mediaUri = mediaUri,
+                                mediaType = mediaType
                             )
-                        }
+                        )
                     },
                     enabled = !uiState.isLoading && canSubmit,
                     modifier = Modifier.fillMaxWidth()
@@ -283,19 +269,3 @@ fun CreateScreen(
         }
     }
 }
-
-private fun copyToCache(context: android.content.Context, uri: Uri, mediaType: String?): File? {
-    val extension = if (mediaType == "video") "mp4" else "jpg"
-    val file = File(context.cacheDir, "upload_${System.currentTimeMillis()}.$extension")
-    return try {
-        context.contentResolver.openInputStream(uri)?.use { input ->
-            file.outputStream().use { output -> input.copyTo(output) }
-        }
-        file
-    } catch (e: Exception) {
-        null
-    }
-}
-
-private val ALL_SERVERS: List<String> = (1..21).map { it.toString().padStart(2, '0') }
-private const val DEFAULT_SERVER = "01"

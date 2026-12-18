@@ -32,6 +32,15 @@ class ListingController(private val listingService: ListingService) {
         return ResponseEntity.ok(listingService.getServerListings(server, category))
     }
 
+    @PostMapping("/{id}/view")
+    fun recordView(
+        @PathVariable id: Long,
+        @RequestParam userId: Long
+    ): ResponseEntity<Map<String, Long>> {
+        val viewsCount = listingService.recordView(id, userId)
+        return ResponseEntity.ok(mapOf("viewsCount" to viewsCount))
+    }
+
     @DeleteMapping("/{id}")
     fun deleteListing(@PathVariable id: Long): ResponseEntity<Void> {
         listingService.deleteListing(id)

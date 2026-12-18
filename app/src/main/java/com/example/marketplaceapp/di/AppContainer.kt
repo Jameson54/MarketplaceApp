@@ -8,26 +8,49 @@ import com.example.marketplaceapp.data.repository.AppEventLogger
 import com.example.marketplaceapp.data.repository.AuthRepository
 import com.example.marketplaceapp.data.repository.ChatRepository
 import com.example.marketplaceapp.data.repository.ListingRepository
+import com.example.marketplaceapp.data.repository.SessionRepository
 import com.example.marketplaceapp.data.repository.SettingsRepository
 import com.example.marketplaceapp.data.repository.UserRepository
+import com.example.marketplaceapp.util.MediaFileHelper
 
 class AppContainer(context: Context) {
     private val database = MarketplaceDatabase.get(context)
     private val api = RetrofitClient.apiService
-
-    val sessionManager = SessionManager(context)
-
+    private val sessionManager = SessionManager(context)
     private val eventLogger = AppEventLogger(database.eventDao())
 
+    val mediaFileHelper = MediaFileHelper(context)
+    val sessionRepository = SessionRepository(sessionManager)
+
     val settingsRepository = SettingsRepository(
-        api, database.userDao(), database.settingsDao(), eventLogger
+        api = api,
+        userDao = database.userDao(),
+        settingsDao = database.settingsDao(),
+        eventLogger = eventLogger
     )
     val userRepository = UserRepository(
-        api, database.userDao(), database.listingDao(), eventLogger
+        api = api,
+        userDao = database.userDao(),
+        listingDao = database.listingDao(),
+        cacheMetaDao = database.cacheMetaDao(),
+        eventLogger = eventLogger,
+        mediaFileHelper = mediaFileHelper
     )
-    val listingRepository = ListingRepository(api, database.listingDao(), eventLogger)
-    val chatRepository = ChatRepository(api, database.chatDao(), eventLogger)
+    val listingRepository = ListingRepository(
+        api = api,
+        listingDao = database.listingDao(),
+        cacheMetaDao = database.cacheMetaDao(),
+        eventLogger = eventLogger,
+        mediaFileHelper = mediaFileHelper
+    )
+    val chatRepository = ChatRepository(
+        api = api,
+        chatDao = database.chatDao(),
+        eventLogger = eventLogger
+    )
     val authRepository = AuthRepository(
-        api, database.userDao(), settingsRepository
+        api = api,
+        userDao = database.userDao(),
+        settingsRepository = settingsRepository
     )
 }

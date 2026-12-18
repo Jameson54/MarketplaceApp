@@ -22,6 +22,7 @@ import com.example.marketplaceapp.MarketplaceApplication
 import com.example.marketplaceapp.ui.components.FestiveHeader
 import com.example.marketplaceapp.ui.components.ServerChip
 import com.example.marketplaceapp.ui.components.SnowfallBackground
+import com.example.marketplaceapp.util.GameServers
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -226,7 +227,7 @@ fun LoginScreen(
                         )
 
                         Text("🌍 Серверы *", style = MaterialTheme.typography.titleSmall)
-                        ALL_SERVERS.chunked(3).forEach { row ->
+                        GameServers.ALL.chunked(3).forEach { row ->
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -246,7 +247,7 @@ fun LoginScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             TextButton(
-                                onClick = { selectedServersText = ALL_SERVERS.joinToString(",") },
+                                onClick = { selectedServersText = GameServers.ALL.joinToString(",") },
                                 modifier = Modifier.weight(1f)
                             ) { Text("Выбрать все") }
                             TextButton(
@@ -305,5 +306,3 @@ fun LoginScreen(
         }
     }
 }
-
-private val ALL_SERVERS: List<String> = (1..21).map { it.toString().padStart(2, '0') }

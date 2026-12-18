@@ -54,8 +54,12 @@ sealed class Screen(val route: String) {
         const val ARG_USER_ID = "userId"
         const val ARG_SERVERS = "servers"
 
+        // defaultValue = 0L позволяет безопасно использовать Screen.Home.route как startDestination в NavHost
         private fun userIdArgument() =
-            navArgument(ARG_USER_ID) { type = NavType.LongType }
+            navArgument(ARG_USER_ID) {
+                type = NavType.LongType
+                defaultValue = 0L
+            }
 
         fun matches(route: String?, screen: Screen): Boolean {
             if (route == null) return false
