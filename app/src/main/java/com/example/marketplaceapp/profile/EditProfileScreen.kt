@@ -2,6 +2,7 @@ package com.example.marketplaceapp.profile
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -16,11 +17,11 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.marketplaceapp.MarketplaceApplication
-import com.example.marketplaceapp.ui.components.FestiveHeader
+import com.example.marketplaceapp.ui.components.ScreenTopBarTitle
 import com.example.marketplaceapp.ui.components.SectionCard
 import com.example.marketplaceapp.ui.components.ServerChip
-import com.example.marketplaceapp.ui.components.SnowfallBackground
 import com.example.marketplaceapp.ui.components.StatusMessage
+import com.example.marketplaceapp.ui.icons.AppIcons
 import com.example.marketplaceapp.util.GameServers
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -61,7 +62,6 @@ fun EditProfileScreen(
         viewModel.onEvent(EditProfileEvent.Load(userId))
     }
 
-    // Инициализируем поля формы только один раз, чтобы поворот экрана не затирал несохранённый ввод
     LaunchedEffect(uiState.user) {
         val user = uiState.user
         if (!isFormInitialized && user != null) {
@@ -81,17 +81,29 @@ fun EditProfileScreen(
         }
     }
 
+    val fieldShape = RoundedCornerShape(12.dp)
+
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            TopAppBar(
-                title = { FestiveHeader("Редактировать профиль", "✏️ Измените нужные поля") },
-                navigationIcon = {
-                    TextButton(onClick = onBack) { Text("← Назад") }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer
+            Column {
+                TopAppBar(
+                    title = { ScreenTopBarTitle("Редактировать профиль", "Измените нужные поля") },
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Icon(
+                                imageVector = AppIcons.ArrowBack,
+                                contentDescription = "Назад",
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface
+                    )
                 )
-            )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+            }
         }
     ) { padding ->
         Box(
@@ -99,11 +111,12 @@ fun EditProfileScreen(
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            SnowfallBackground(Modifier.matchParentSize())
-
             when {
                 uiState.isLoading && uiState.user == null -> {
-                    CircularProgressIndicator(modifier = Modifier.align(Alignment.Center))
+                    CircularProgressIndicator(
+                        modifier = Modifier.align(Alignment.Center),
+                        strokeWidth = 2.5.dp
+                    )
                 }
                 else -> {
                     Column(
@@ -111,7 +124,7 @@ fun EditProfileScreen(
                             .fillMaxSize()
                             .padding(16.dp)
                             .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         if (!uiState.canEdit && uiState.daysUntilEdit > 0) {
                             StatusMessage(
@@ -120,61 +133,77 @@ fun EditProfileScreen(
                             )
                         }
 
-                        SectionCard(title = "Основное") {
+                        SectionCard(title = "Основное", icon = AppIcons.Profile) {
                             OutlinedTextField(
                                 value = nickname,
                                 onValueChange = { nickname = it },
                                 label = { Text("Никнейм") },
+                                leadingIcon = {
+                                    Icon(AppIcons.Gamepad, contentDescription = null, modifier = Modifier.size(18.dp))
+                                },
+                                shape = fieldShape,
                                 modifier = Modifier.fillMaxWidth(),
                                 singleLine = true,
                                 enabled = uiState.canEdit
                             )
-                            Spacer(Modifier.height(8.dp))
+                            Spacer(Modifier.height(10.dp))
                             OutlinedTextField(
                                 value = phone,
                                 onValueChange = { phone = it },
                                 label = { Text("Телефон в игре") },
                                 placeholder = { Text("555-1234") },
+                                leadingIcon = {
+                                    Icon(AppIcons.Phone, contentDescription = null, modifier = Modifier.size(18.dp))
+                                },
+                                shape = fieldShape,
                                 modifier = Modifier.fillMaxWidth(),
                                 singleLine = true,
                                 enabled = uiState.canEdit
                             )
                         }
 
-                        SectionCard(title = "Контакты") {
+                        SectionCard(title = "Контакты", icon = AppIcons.Link) {
                             Text(
-                                text = "Пустое поле — оставить как есть",
+                                text = "Пустое поле — оставить без изменений",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Start
                             )
-                            Spacer(Modifier.height(4.dp))
+                            Spacer(Modifier.height(8.dp))
                             OutlinedTextField(
                                 value = vkLink,
                                 onValueChange = { vkLink = it },
                                 label = { Text("ВКонтакте") },
                                 placeholder = { Text("https://vk.com/...") },
+                                leadingIcon = {
+                                    Icon(AppIcons.Link, contentDescription = null, modifier = Modifier.size(18.dp))
+                                },
+                                shape = fieldShape,
                                 modifier = Modifier.fillMaxWidth(),
                                 singleLine = true,
                                 enabled = uiState.canEdit
                             )
-                            Spacer(Modifier.height(8.dp))
+                            Spacer(Modifier.height(10.dp))
                             OutlinedTextField(
                                 value = discord,
                                 onValueChange = { discord = it },
                                 label = { Text("Discord") },
-                                placeholder = { Text("username#1234") },
+                                placeholder = { Text("username") },
+                                leadingIcon = {
+                                    Icon(AppIcons.Chat, contentDescription = null, modifier = Modifier.size(18.dp))
+                                },
+                                shape = fieldShape,
                                 modifier = Modifier.fillMaxWidth(),
                                 singleLine = true,
                                 enabled = uiState.canEdit
                             )
                         }
 
-                        SectionCard(title = "Серверы") {
+                        SectionCard(title = "Серверы", icon = AppIcons.Server) {
                             GameServers.ALL.chunked(3).forEach { row ->
                                 Row(
                                     modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
                                     row.forEach { server ->
                                         ServerChip(
@@ -206,22 +235,21 @@ fun EditProfileScreen(
                                 )
                             },
                             enabled = uiState.canEdit && !uiState.isSaving && nickname.isNotBlank(),
-                            modifier = Modifier.fillMaxWidth()
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(50.dp)
                         ) {
                             if (uiState.isSaving) {
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(20.dp),
+                                    strokeWidth = 2.dp,
                                     color = MaterialTheme.colorScheme.onPrimary
                                 )
                             } else {
-                                Text("💾 Сохранить")
+                                Text("Сохранить изменения")
                             }
                         }
-
-                        TextButton(
-                            onClick = onBack,
-                            modifier = Modifier.fillMaxWidth()
-                        ) { Text("← Назад") }
                     }
                 }
             }

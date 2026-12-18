@@ -1,6 +1,7 @@
 package com.example.marketplaceapp.settings
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -16,6 +17,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.marketplaceapp.MarketplaceApplication
 import com.example.marketplaceapp.ui.components.*
+import com.example.marketplaceapp.ui.icons.AppIcons
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -72,16 +74,26 @@ fun SettingsScreen(
             newPassword.length >= SettingsViewModel.MIN_PASSWORD_LENGTH
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            TopAppBar(
-                title = { FestiveHeader("Настройки", "⚙️ Безопасность аккаунта") },
-                navigationIcon = {
-                    TextButton(onClick = onBack) { Text("← Назад") }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer
+            Column {
+                TopAppBar(
+                    title = { ScreenTopBarTitle("Настройки", "Безопасность аккаунта") },
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Icon(
+                                imageVector = AppIcons.ArrowBack,
+                                contentDescription = "Назад",
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface
+                    )
                 )
-            )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+            }
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { padding ->
@@ -90,8 +102,6 @@ fun SettingsScreen(
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            SnowfallBackground(Modifier.matchParentSize())
-
             when {
                 uiState.isLoading && uiState.lastPasswordChange == null -> {
                     LoadingBox()
@@ -101,16 +111,17 @@ fun SettingsScreen(
                         modifier = Modifier
                             .fillMaxSize()
                             .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        SectionCard(title = "Безопасность") {
+                        SectionCard(title = "Безопасность", icon = AppIcons.Shield) {
                             Text(
                                 text = when {
                                     !uiState.hasPassword ->
-                                        "Пароль ещё не установлен — задайте его"
-                                    uiState.canChangePassword -> "Пароль можно сменить сейчас"
+                                        "Пароль ещё не установлен — задайте его для защиты аккаунта."
+                                    uiState.canChangePassword ->
+                                        "Смена пароля доступна сейчас."
                                     else ->
-                                        "Следующая смена через ${uiState.daysLeft} дн. ($nextChangeDate)"
+                                        "Следующая смена пароля будет доступна через ${uiState.daysLeft} дн. ($nextChangeDate)."
                                 },
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = if (!uiState.hasPassword || uiState.canChangePassword) {
@@ -119,7 +130,7 @@ fun SettingsScreen(
                                     MaterialTheme.colorScheme.onSurfaceVariant
                                 }
                             )
-                            Spacer(Modifier.height(12.dp))
+                            Spacer(Modifier.height(14.dp))
                             Button(
                                 onClick = {
                                     oldPassword = ""
@@ -128,18 +139,27 @@ fun SettingsScreen(
                                     showPasswordDialog = true
                                 },
                                 enabled = !uiState.isLoading && uiState.canChangePassword,
-                                modifier = Modifier.fillMaxWidth()
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
                             ) {
-                                Text(
-                                    if (uiState.hasPassword) "🔑 Сменить пароль"
-                                    else "🔑 Установить пароль"
+                                Icon(
+                                    imageVector = AppIcons.Lock,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp)
                                 )
+                                Spacer(Modifier.width(8.dp))
+                                Text(if (uiState.hasPassword) "Сменить пароль" else "Установить пароль")
                             }
                         }
 
-                        SectionCard(title = "Приложение") {
-                            InfoRow("🎄 Палитра", "Новогодняя")
-                            InfoRow("❄ Снегопад", "Включён")
+                        SectionCard(title = "О приложении", icon = AppIcons.Settings) {
+                            InfoRow("Оформление", "Адаптивное (система)")
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+                            InfoRow("Офлайн-кэш", "Room + DataStore")
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+                            InfoRow("Версия", "1.0")
                         }
 
                         uiState.error?.let { error ->
@@ -158,12 +178,13 @@ fun SettingsScreen(
                     onDismissRequest = { showPasswordDialog = false },
                     title = { Text("Смена пароля") },
                     text = {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             if (uiState.hasPassword) {
                                 OutlinedTextField(
                                     value = oldPassword,
                                     onValueChange = { oldPassword = it },
                                     label = { Text("Текущий пароль") },
+                                    shape = RoundedCornerShape(12.dp),
                                     singleLine = true,
                                     visualTransformation = PasswordVisualTransformation(),
                                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
@@ -180,6 +201,7 @@ fun SettingsScreen(
                                 onValueChange = { newPassword = it },
                                 label = { Text("Новый пароль") },
                                 placeholder = { Text("Мин. ${SettingsViewModel.MIN_PASSWORD_LENGTH} символов") },
+                                shape = RoundedCornerShape(12.dp),
                                 singleLine = true,
                                 visualTransformation = PasswordVisualTransformation(),
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
@@ -188,13 +210,14 @@ fun SettingsScreen(
                                 value = confirmPassword,
                                 onValueChange = { confirmPassword = it },
                                 label = { Text("Подтвердите пароль") },
+                                shape = RoundedCornerShape(12.dp),
                                 singleLine = true,
                                 visualTransformation = PasswordVisualTransformation(),
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password)
                             )
                             if (confirmPassword.isNotBlank() && newPassword != confirmPassword) {
                                 Text(
-                                    text = "❌ Пароли не совпадают",
+                                    text = "Пароли не совпадают",
                                     color = MaterialTheme.colorScheme.error,
                                     style = MaterialTheme.typography.bodySmall
                                 )

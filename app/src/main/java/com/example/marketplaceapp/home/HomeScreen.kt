@@ -15,6 +15,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.marketplaceapp.MarketplaceApplication
 import com.example.marketplaceapp.ui.components.*
+import com.example.marketplaceapp.ui.icons.AppIcons
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -56,7 +57,7 @@ fun HomeScreen(
                         listingToDelete = null
                     }
                 ) {
-                    Text("🗑 Удалить", color = MaterialTheme.colorScheme.error)
+                    Text("Удалить", color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
@@ -66,18 +67,26 @@ fun HomeScreen(
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            TopAppBar(
-                title = { FestiveHeader("Главная", "🎄 Ваш профиль и объявления") },
-                actions = {
-                    IconButton(onClick = { viewModel.onEvent(HomeEvent.Load(userId, force = true)) }) {
-                        Text("🔄")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer
+            Column {
+                TopAppBar(
+                    title = { ScreenTopBarTitle("Главная", "Ваш профиль и объявления") },
+                    actions = {
+                        IconButton(onClick = { viewModel.onEvent(HomeEvent.Load(userId, force = true)) }) {
+                            Icon(
+                                imageVector = AppIcons.Refresh,
+                                contentDescription = "Обновить",
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface
+                    )
                 )
-            )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+            }
         },
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { padding ->
@@ -86,8 +95,6 @@ fun HomeScreen(
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            SnowfallBackground(Modifier.matchParentSize())
-
             when {
                 uiState.isLoading && uiState.user == null && uiState.listings.isEmpty() -> {
                     LoadingBox()
@@ -98,13 +105,15 @@ fun HomeScreen(
                             .fillMaxSize()
                             .padding(16.dp)
                             .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         uiState.user?.let { user ->
-                            SectionCard(title = "Профиль") {
-                                InfoRow("👤 Ник", user.nickname ?: "Гость")
-                                InfoRow("📱 Телефон", user.phone ?: "не указан")
-                                InfoRow("🌍 Серверы", user.servers.ifBlank { "не выбраны" })
+                            SectionCard(title = "Профиль", icon = AppIcons.Profile) {
+                                InfoRow("Игровой ник", user.nickname ?: "Гость", icon = AppIcons.Gamepad)
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+                                InfoRow("Телефон", user.phone ?: "не указан", icon = AppIcons.Phone)
+                                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.2f))
+                                InfoRow("Серверы", user.servers.ifBlank { "не выбраны" }, icon = AppIcons.Server)
                             }
                         }
 
@@ -115,11 +124,17 @@ fun HomeScreen(
                             )
                         }
 
-                        SectionCard(title = "Мои объявления (${uiState.listings.size})") {
+                        SectionCard(
+                            title = "Мои объявления (${uiState.listings.size})",
+                            icon = AppIcons.Storefront
+                        ) {
                             if (uiState.listings.isEmpty()) {
-                                EmptyState(message = "У вас пока нет объявлений", emoji = "📭")
+                                EmptyState(
+                                    message = "У вас пока нет активных объявлений",
+                                    icon = AppIcons.Storefront
+                                )
                             } else {
-                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                     uiState.listings.forEach { listing ->
                                         ListingCard(
                                             listing = listing,

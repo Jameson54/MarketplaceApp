@@ -2,8 +2,7 @@ package com.example.marketplaceapp.data.model
 
 data class PropertyCategory(
     val key: String,
-    val label: String,
-    val emoji: String
+    val label: String
 )
 
 object PropertyCategories {
@@ -14,16 +13,14 @@ object PropertyCategories {
     const val BUSINESS = "бизнес"
 
     val all: List<PropertyCategory> = listOf(
-        PropertyCategory(HOUSE, "Дом", "🏠"),
-        PropertyCategory(GARDEN, "Огород", "🌿"),
-        PropertyCategory(APARTMENT, "Квартира", "🏢"),
-        PropertyCategory(GARAGE, "Гараж", "🚗"),
-        PropertyCategory(BUSINESS, "Бизнес", "💼")
+        PropertyCategory(HOUSE, "Дом"),
+        PropertyCategory(GARDEN, "Огород"),
+        PropertyCategory(APARTMENT, "Квартира"),
+        PropertyCategory(GARAGE, "Гараж"),
+        PropertyCategory(BUSINESS, "Бизнес")
     )
 
     fun label(key: String): String = all.firstOrNull { it.key == key }?.label ?: key
 
-    fun emoji(key: String): String = all.firstOrNull { it.key == key }?.emoji ?: "📦"
-
-    fun display(key: String): String = "${emoji(key)} ${label(key)}"
+    fun display(key: String): String = label(key)
 }

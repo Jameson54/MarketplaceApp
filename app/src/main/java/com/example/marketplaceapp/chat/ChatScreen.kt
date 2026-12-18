@@ -1,10 +1,13 @@
 package com.example.marketplaceapp.chat
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -21,6 +24,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.marketplaceapp.MarketplaceApplication
 import com.example.marketplaceapp.data.model.ChatMessageDto
 import com.example.marketplaceapp.ui.components.*
+import com.example.marketplaceapp.ui.icons.AppIcons
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -54,26 +58,41 @@ fun ChatScreen(
     }
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            TopAppBar(
-                title = {
-                    FestiveHeader(
-                        title = "Чат",
-                        subtitle = "🎄 Сервер ${uiState.selectedServer.ifBlank { "—" }}"
+            Column {
+                TopAppBar(
+                    title = {
+                        ScreenTopBarTitle(
+                            title = "Чат",
+                            subtitle = if (uiState.selectedServer.isBlank()) "Выберите сервер"
+                            else "Сервер ${uiState.selectedServer}"
+                        )
+                    },
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Icon(
+                                imageVector = AppIcons.ArrowBack,
+                                contentDescription = "Назад",
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                    },
+                    actions = {
+                        IconButton(onClick = { viewModel.onEvent(ChatEvent.Refresh) }) {
+                            Icon(
+                                imageVector = AppIcons.Refresh,
+                                contentDescription = "Обновить",
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.surface
                     )
-                },
-                navigationIcon = {
-                    TextButton(onClick = onBack) { Text("← Назад") }
-                },
-                actions = {
-                    IconButton(onClick = { viewModel.onEvent(ChatEvent.Refresh) }) {
-                        Text("🔄")
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.primaryContainer
                 )
-            )
+                HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+            }
         }
     ) { padding ->
         Box(
@@ -81,21 +100,18 @@ fun ChatScreen(
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            SnowfallBackground(Modifier.matchParentSize())
-
             if (uiState.availableServers.isEmpty()) {
                 EmptyState(
                     message = "В профиле не указаны серверы — чат недоступен",
-                    emoji = "🎄",
+                    icon = AppIcons.Chat,
                     modifier = Modifier.align(Alignment.Center)
                 )
             } else {
                 Column(modifier = Modifier.fillMaxSize()) {
-
                     LazyRow(
                         modifier = Modifier.fillMaxWidth(),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         items(
                             items = uiState.availableServers,
@@ -109,6 +125,8 @@ fun ChatScreen(
                         }
                     }
 
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f))
+
                     Box(modifier = Modifier.weight(1f)) {
                         when {
                             uiState.isLoading && uiState.messages.isEmpty() -> {
@@ -116,15 +134,15 @@ fun ChatScreen(
                             }
                             uiState.messages.isEmpty() -> {
                                 EmptyState(
-                                    message = "На сервере ${uiState.selectedServer} пока нет сообщений.\nНапишите первым! 🎁",
-                                    emoji = "💬"
+                                    message = "На сервере ${uiState.selectedServer} пока нет сообщений.\nНапишите первым.",
+                                    icon = AppIcons.Chat
                                 )
                             }
                             else -> {
                                 LazyColumn(
                                     state = listState,
                                     modifier = Modifier.fillMaxSize(),
-                                    contentPadding = PaddingValues(8.dp),
+                                    contentPadding = PaddingValues(12.dp),
                                     verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
                                     items(
@@ -146,35 +164,50 @@ fun ChatScreen(
                                 },
                                 isError = !uiState.isOffline,
                                 onRetry = { viewModel.onEvent(ChatEvent.Refresh) },
-                                modifier = Modifier.align(Alignment.BottomCenter)
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .padding(12.dp)
                             )
                         }
                     }
 
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        OutlinedTextField(
-                            value = messageText,
-                            onValueChange = { messageText = it },
-                            label = { Text("Сообщение") },
-                            modifier = Modifier.weight(1f),
-                            singleLine = true,
-                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text)
-                        )
-                        Button(
-                            onClick = {
-                                if (messageText.isNotBlank()) {
-                                    viewModel.onEvent(ChatEvent.SendMessage(messageText))
-                                    messageText = ""
-                                }
-                            },
-                            enabled = messageText.isNotBlank() && uiState.selectedServer.isNotBlank()
-                        ) { Text("➤") }
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+
+                    Surface(color = MaterialTheme.colorScheme.surface) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            OutlinedTextField(
+                                value = messageText,
+                                onValueChange = { messageText = it },
+                                placeholder = { Text("Написать сообщение...") },
+                                shape = RoundedCornerShape(24.dp),
+                                modifier = Modifier.weight(1f),
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text)
+                            )
+                            FilledIconButton(
+                                onClick = {
+                                    if (messageText.isNotBlank()) {
+                                        viewModel.onEvent(ChatEvent.SendMessage(messageText))
+                                        messageText = ""
+                                    }
+                                },
+                                enabled = messageText.isNotBlank() && uiState.selectedServer.isNotBlank(),
+                                shape = CircleShape,
+                                modifier = Modifier.size(48.dp)
+                            ) {
+                                Icon(
+                                    imageVector = AppIcons.Send,
+                                    contentDescription = "Отправить",
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -188,7 +221,12 @@ private fun MessageBubble(message: ChatMessageDto) {
     val containerColor = if (message.isMine) {
         MaterialTheme.colorScheme.primaryContainer
     } else {
-        MaterialTheme.colorScheme.surfaceVariant
+        MaterialTheme.colorScheme.surface
+    }
+    val bubbleShape = if (message.isMine) {
+        RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 16.dp, bottomEnd = 4.dp)
+    } else {
+        RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomStart = 4.dp, bottomEnd = 16.dp)
     }
 
     Box(
@@ -196,7 +234,13 @@ private fun MessageBubble(message: ChatMessageDto) {
             .fillMaxWidth()
             .wrapContentSize(align = alignment)
     ) {
-        Card(colors = CardDefaults.cardColors(containerColor = containerColor)) {
+        Surface(
+            shape = bubbleShape,
+            color = containerColor,
+            border = if (message.isMine) null
+            else BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)),
+            modifier = Modifier.widthIn(max = 290.dp)
+        ) {
             Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -213,13 +257,19 @@ private fun MessageBubble(message: ChatMessageDto) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     if (!message.isSynced) {
-                        Text("⏳", style = MaterialTheme.typography.labelSmall)
+                        Icon(
+                            imageVector = AppIcons.Clock,
+                            contentDescription = "Ожидает отправки",
+                            modifier = Modifier.size(12.dp),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
                 Spacer(Modifier.height(4.dp))
                 Text(
                     text = message.text,
-                    style = MaterialTheme.typography.bodyMedium
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface
                 )
             }
         }

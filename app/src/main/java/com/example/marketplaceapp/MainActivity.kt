@@ -7,15 +7,11 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.List
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Email
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
@@ -25,6 +21,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
@@ -46,6 +43,7 @@ import com.example.marketplaceapp.profile.ProfileScreen
 import com.example.marketplaceapp.session.SessionEvent
 import com.example.marketplaceapp.session.SessionViewModel
 import com.example.marketplaceapp.settings.SettingsScreen
+import com.example.marketplaceapp.ui.icons.AppIcons
 import com.example.marketplaceapp.ui.theme.MarketplaceAppTheme
 
 class MainActivity : ComponentActivity() {
@@ -75,7 +73,7 @@ fun RootNavigation(
 
     when {
         uiState.isLoading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator()
+            CircularProgressIndicator(strokeWidth = 2.5.dp)
         }
 
         userId == null -> LoginScreen(
@@ -104,7 +102,6 @@ fun AppNavigation(
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
 
-    // 5 основных разделов по гайдлайнам Material 3; Настройки доступны из Профиля
     val navItems = listOf(
         BottomNavItem(Screen.Home, "Главная") { Screen.Home.createRoute(it) },
         BottomNavItem(Screen.Listings, "Каталог") { Screen.Listings.createRoute(it) },
@@ -117,25 +114,44 @@ fun AppNavigation(
         !Screen.matches(currentRoute, Screen.Settings)
 
     Scaffold(
+        containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
             if (showBottomBar) {
-                NavigationBar {
-                    navItems.forEach { item ->
-                        NavigationBarItem(
-                            selected = Screen.matches(currentRoute, item.screen),
-                            onClick = {
-                                navController.navigate(item.route(userId)) {
-                                    popUpTo(navController.graph.findStartDestination().id) {
-                                        saveState = true
+                androidx.compose.foundation.layout.Column {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
+                    NavigationBar(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        tonalElevation = 0.dp
+                    ) {
+                        navItems.forEach { item ->
+                            NavigationBarItem(
+                                selected = Screen.matches(currentRoute, item.screen),
+                                onClick = {
+                                    navController.navigate(item.route(userId)) {
+                                        popUpTo(navController.graph.findStartDestination().id) {
+                                            saveState = true
+                                        }
+                                        launchSingleTop = true
+                                        restoreState = true
                                     }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            },
-                            icon = { Icon(item.screen.toIcon(), contentDescription = item.label) },
-                            label = { Text(item.label, maxLines = 1) },
-                            alwaysShowLabel = true
-                        )
+                                },
+                                icon = {
+                                    Icon(
+                                        imageVector = item.screen.toIcon(),
+                                        contentDescription = item.label,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                },
+                                label = {
+                                    Text(
+                                        text = item.label,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        maxLines = 1
+                                    )
+                                },
+                                alwaysShowLabel = true
+                            )
+                        }
                     }
                 }
             }
@@ -233,13 +249,12 @@ fun AppNavigation(
 private fun androidx.navigation.NavBackStackEntry.argumentId(fallback: Long): Long =
     arguments?.getLong(Screen.ARG_USER_ID)?.takeIf { it > 0 } ?: fallback
 
-@Composable
 private fun Screen.toIcon() = when (this) {
-    Screen.Home -> Icons.Default.Home
-    Screen.Listings -> Icons.AutoMirrored.Filled.List
-    Screen.Create -> Icons.Default.Add
-    Screen.Chat -> Icons.Default.Email
-    Screen.Profile -> Icons.Default.Person
-    Screen.Settings -> Icons.Default.Settings
-    Screen.EditProfile, Screen.Login -> Icons.Default.Home
+    Screen.Home -> AppIcons.Home
+    Screen.Listings -> AppIcons.Catalog
+    Screen.Create -> AppIcons.Add
+    Screen.Chat -> AppIcons.Chat
+    Screen.Profile -> AppIcons.Profile
+    Screen.Settings -> AppIcons.Settings
+    Screen.EditProfile, Screen.Login -> AppIcons.Home
 }
