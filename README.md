@@ -117,7 +117,14 @@ backend/
 
 ## Запуск
 
-### 1. Требования
+### Быстрый запуск в 1 клик из Android Studio (рекомендуется)
+
+В папке `.run/` настроены готовые конфигурации запуска для Android Studio (работают на Windows и macOS без установки PostgreSQL):
+1. Откройте папку `MarketplaceApp` в Android Studio и дождитесь Gradle Sync.
+2. В верхнем списке конфигураций выберите **`MarketplaceApp + Backend (All-in-One)`** и нажмите **Run (▶)** — одновременно запустятся backend (на встроенной БД H2, порт `8080`) и Android-приложение на эмуляторе.
+3. Для запуска всех 17 unit-тестов выберите **`Unit Tests (17)`** и нажмите **Run (▶)**.
+
+### 1. Требования (для ручного запуска с PostgreSQL)
 
 - Android Studio (JDK 17) и Android SDK 34; эмулятор или реальное устройство (Android 7.0+).
 - JDK 17 для backend.

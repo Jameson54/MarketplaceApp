@@ -1,0 +1,7 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="MarketplaceApp + Backend (All-in-One)" type="CompoundRunConfigurationType">
+    <toRun name="Backend (Local H2)" type="GradleRunConfiguration" />
+    <toRun name="app" type="AndroidRunConfigurationType" />
+    <method v="2" />
+  </configuration>
+</component>

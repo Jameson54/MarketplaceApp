@@ -47,7 +47,14 @@ REST API для мобильного приложения MarketplaceApp (игр
 
 ## Запуск
 
-Запустите `start_backend.bat` — он подхватит `.env`, освободит порт 8080, соберёт JAR и запустит сервер. Либо вручную:
+### Быстрый запуск без PostgreSQL (локальный профиль `local` на H2)
+- Из **Android Studio**: выберите конфигурацию **`Backend (Local H2)`** или **`MarketplaceApp + Backend (All-in-One)`** и нажмите **Run (▶)**.
+- Из терминала:
+  - macOS / Linux: `./start_backend.sh --local` (или `./gradlew bootRunLocal`)
+  - Windows: `.\gradlew.bat bootRunLocal`
+
+### Запуск с PostgreSQL
+Запустите `start_backend.bat` (Windows) или `./start_backend.sh` (macOS/Linux) — скрипт подхватит `.env`, освободит порт 8080, соберёт JAR и запустит сервер. Либо вручную:
 
 ```powershell
 .\gradlew.bat bootJar
@@ -62,8 +69,8 @@ java -jar build\libs\backend-0.0.1-SNAPSHOT.jar
 
 - `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/change-password/{userId}`
 - `GET|PUT /api/users/{userId}`, `POST /api/users/{userId}/avatar`
-- `POST /api/listings`, `GET /api/listings/user/{userId}`, `GET /api/listings/server`, `DELETE /api/listings/{id}`
-- `GET|POST /api/chat/messages`
+- `POST /api/listings`, `GET /api/listings/user/{userId}`, `GET /api/listings/server`, `POST /api/listings/{id}/view`, `DELETE /api/listings/{id}`
+- `GET|POST /api/chat/messages` (сообщения сохраняются в таблице `chat_messages` в БД)
 - `POST /api/media/upload`, раздача файлов `/uploads/**`
 
 ## Безопасность

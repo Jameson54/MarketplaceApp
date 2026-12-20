@@ -49,3 +49,11 @@ allOpen {
 tasks.withType<Test> {
 	useJUnitPlatform()
 }
+
+tasks.register<org.springframework.boot.gradle.tasks.run.BootRun>("bootRunLocal") {
+	group = "application"
+	description = "Run backend locally with embedded H2 database (no PostgreSQL required)"
+	mainClass.set("com.marketplace.backend.BackendApplicationKt")
+	classpath = sourceSets["main"].runtimeClasspath
+	args("--spring.profiles.active=local")
+}
