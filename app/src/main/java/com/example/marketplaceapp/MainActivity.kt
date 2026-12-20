@@ -23,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -107,11 +108,11 @@ fun AppNavigation(
     val currentRoute = backStackEntry?.destination?.route
 
     val navItems = listOf(
-        BottomNavItem(Screen.Home, "ГЛАВНАЯ") { Screen.Home.createRoute(it) },
-        BottomNavItem(Screen.Listings, "КАТАЛОГ") { Screen.Listings.createRoute(it) },
-        BottomNavItem(Screen.Create, "ПРОДАТЬ") { Screen.Create.createRoute(it) },
-        BottomNavItem(Screen.Chat, "ЧАТ") { Screen.Chat.createRoute(it, servers) },
-        BottomNavItem(Screen.Profile, "ПРОФИЛЬ") { Screen.Profile.createRoute(it) }
+        BottomNavItem(Screen.Home, stringResource(R.string.nav_home)) { Screen.Home.createRoute(it) },
+        BottomNavItem(Screen.Listings, stringResource(R.string.nav_catalog)) { Screen.Listings.createRoute(it) },
+        BottomNavItem(Screen.Create, stringResource(R.string.nav_create)) { Screen.Create.createRoute(it) },
+        BottomNavItem(Screen.Chat, stringResource(R.string.nav_chat)) { Screen.Chat.createRoute(it, servers) },
+        BottomNavItem(Screen.Profile, stringResource(R.string.nav_profile)) { Screen.Profile.createRoute(it) }
     )
 
     val showBottomBar = !Screen.matches(currentRoute, Screen.EditProfile) &&

@@ -15,13 +15,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.example.marketplaceapp.BuildConfig
 import com.example.marketplaceapp.MarketplaceApplication
 import com.example.marketplaceapp.ui.components.*
 import com.example.marketplaceapp.ui.icons.AppIcons
 import com.example.marketplaceapp.ui.theme.*
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import com.example.marketplaceapp.util.DateUtils
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -66,8 +65,9 @@ fun SettingsScreen(
     val nextChangeMillis = uiState.lastPasswordChange?.plus(
         SettingsViewModel.PASSWORD_COOLDOWN_DAYS * DAY_IN_MILLIS
     ) ?: (System.currentTimeMillis() + uiState.daysLeft.toLong() * DAY_IN_MILLIS)
-    val nextChangeDate = SimpleDateFormat("dd.MM.yyyy", Locale.getDefault())
-        .format(Date(nextChangeMillis))
+    val nextChangeDate = remember(nextChangeMillis) {
+        DateUtils.formatDate(nextChangeMillis)
+    }
 
     val passwordsMatch =
         (!uiState.hasPassword || oldPassword.isNotBlank()) &&
@@ -169,16 +169,14 @@ fun SettingsScreen(
                         }
 
                         SectionCard(
-                            title = "О платформе",
+                            title = "О приложении",
                             eyebrow = "Hassle Market",
                             icon = AppIcons.Settings,
                             accentColor = AccentViolet
                         ) {
-                            InfoRow("Стиль HUD", "Obsidian Gold", accentColor = BrandGold)
+                            InfoRow("Оформление", "Obsidian Gold", accentColor = BrandGold)
                             HorizontalDivider(color = CarbonBorderSubtle)
-                            InfoRow("Офлайн-кэш", "Room v3 + DataStore", accentColor = OnlineGreen)
-                            HorizontalDivider(color = CarbonBorderSubtle)
-                            InfoRow("Версия", "1.0", accentColor = AccentViolet)
+                            InfoRow("Версия", BuildConfig.VERSION_NAME, accentColor = AccentViolet)
                         }
 
                         uiState.error?.let { error ->

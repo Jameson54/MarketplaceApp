@@ -13,6 +13,12 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 data class EditProfileUiState(
+    val nickname: String = "",
+    val phone: String = "",
+    val vkLink: String = "",
+    val discord: String = "",
+    val selectedServers: Set<String> = emptySet(),
+    val isFormInitialized: Boolean = false,
     val isLoading: Boolean = false,
     val isSaving: Boolean = false,
     val isSuccess: Boolean = false,
@@ -20,7 +26,10 @@ data class EditProfileUiState(
     val daysUntilEdit: Int = 0,
     val user: UserDto? = null,
     val error: String? = null
-)
+) {
+    val canSubmit: Boolean
+        get() = canEdit && !isSaving && nickname.isNotBlank()
+}
 
 class EditProfileViewModel(
     private val userRepository: UserRepository
@@ -35,15 +44,31 @@ class EditProfileViewModel(
 
             when (val result = userRepository.getUser(userId)) {
                 is Result.Success -> {
+                    val user = result.data
                     val canEdit = userRepository.canUpdateProfile(userId)
                     val daysLeft = userRepository.daysUntilProfileUpdate(userId)
-                    _uiState.update {
-                        it.copy(
-                            user = result.data,
-                            canEdit = canEdit,
-                            daysUntilEdit = daysLeft,
-                            isLoading = false
-                        )
+                    _uiState.update { state ->
+                        if (state.isFormInitialized) {
+                            state.copy(
+                                user = user,
+                                canEdit = canEdit,
+                                daysUntilEdit = daysLeft,
+                                isLoading = false
+                            )
+                        } else {
+                            state.copy(
+                                user = user,
+                                nickname = user.nickname.orEmpty(),
+                                phone = user.phone.orEmpty(),
+                                vkLink = user.vkLink.orEmpty(),
+                                discord = user.discord.orEmpty(),
+                                selectedServers = parseServers(user.servers),
+                                isFormInitialized = true,
+                                canEdit = canEdit,
+                                daysUntilEdit = daysLeft,
+                                isLoading = false
+                            )
+                        }
                     }
                 }
                 is Result.Error -> {
@@ -53,15 +78,21 @@ class EditProfileViewModel(
         }
     }
 
-    private fun updateProfile(
-        userId: Long,
-        nickname: String,
-        phone: String,
-        vkLink: String?,
-        discord: String?,
-        servers: String
-    ) {
-        if (nickname.isBlank()) {
+    private fun toggleServer(server: String) {
+        _uiState.update { state ->
+            if (!state.canEdit) return@update state
+            val next = if (server in state.selectedServers) {
+                state.selectedServers - server
+            } else {
+                state.selectedServers + server
+            }
+            state.copy(selectedServers = next)
+        }
+    }
+
+    private fun submit(userId: Long) {
+        val state = _uiState.value
+        if (state.nickname.isBlank()) {
             _uiState.update { it.copy(error = "Никнейм не может быть пустым") }
             return
         }
@@ -69,12 +100,13 @@ class EditProfileViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(isSaving = true, error = null, isSuccess = false) }
 
+            // Передаём пустую строку "" явно (не null), чтобы пользователь мог очистить VK / Discord
             val request = UpdateUserRequest(
-                nickname = nickname.trim(),
-                phone = phone.trim(),
-                vkLink = vkLink?.takeIf { it.isNotBlank() },
-                discord = discord?.takeIf { it.isNotBlank() },
-                servers = servers
+                nickname = state.nickname.trim(),
+                phone = state.phone.trim(),
+                vkLink = state.vkLink.trim(),
+                discord = state.discord.trim(),
+                servers = state.selectedServers.sorted().joinToString(",")
             )
 
             when (val result = userRepository.updateUser(userId, request)) {
@@ -96,41 +128,32 @@ class EditProfileViewModel(
         }
     }
 
-    private fun resetSuccess() {
-        _uiState.update { it.copy(isSuccess = false) }
-    }
-
-    private fun clearError() {
-        _uiState.update { it.copy(error = null) }
-    }
+    private fun parseServers(raw: String): Set<String> =
+        raw.split(',').map { it.trim() }.filter { it.isNotBlank() }.toSet()
 
     fun onEvent(event: EditProfileEvent) {
         when (event) {
             is EditProfileEvent.Load -> load(event.userId)
-            is EditProfileEvent.UpdateProfile -> updateProfile(
-                userId = event.userId,
-                nickname = event.nickname,
-                phone = event.phone,
-                vkLink = event.vkLink,
-                discord = event.discord,
-                servers = event.servers
-            )
-            EditProfileEvent.ResetSuccess -> resetSuccess()
-            EditProfileEvent.ClearError -> clearError()
+            is EditProfileEvent.NicknameChanged -> _uiState.update { it.copy(nickname = event.value, error = null) }
+            is EditProfileEvent.PhoneChanged -> _uiState.update { it.copy(phone = event.value, error = null) }
+            is EditProfileEvent.VkLinkChanged -> _uiState.update { it.copy(vkLink = event.value, error = null) }
+            is EditProfileEvent.DiscordChanged -> _uiState.update { it.copy(discord = event.value, error = null) }
+            is EditProfileEvent.ToggleServer -> toggleServer(event.server)
+            is EditProfileEvent.Submit -> submit(event.userId)
+            EditProfileEvent.ResetSuccess -> _uiState.update { it.copy(isSuccess = false) }
+            EditProfileEvent.ClearError -> _uiState.update { it.copy(error = null) }
         }
     }
 }
 
 sealed interface EditProfileEvent {
     data class Load(val userId: Long) : EditProfileEvent
-    data class UpdateProfile(
-        val userId: Long,
-        val nickname: String,
-        val phone: String,
-        val vkLink: String?,
-        val discord: String?,
-        val servers: String
-    ) : EditProfileEvent
+    data class NicknameChanged(val value: String) : EditProfileEvent
+    data class PhoneChanged(val value: String) : EditProfileEvent
+    data class VkLinkChanged(val value: String) : EditProfileEvent
+    data class DiscordChanged(val value: String) : EditProfileEvent
+    data class ToggleServer(val server: String) : EditProfileEvent
+    data class Submit(val userId: Long) : EditProfileEvent
     data object ResetSuccess : EditProfileEvent
     data object ClearError : EditProfileEvent
 }

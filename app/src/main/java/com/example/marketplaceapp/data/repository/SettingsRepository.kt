@@ -18,8 +18,7 @@ import java.util.concurrent.TimeUnit
 class SettingsRepository(
     private val api: ApiService,
     private val userDao: UserDao,
-    private val settingsDao: SettingsDao,
-    private val eventLogger: AppEventLogger
+    private val settingsDao: SettingsDao
 ) {
     companion object {
         const val PASSWORD_COOLDOWN_DAYS: Int = 14
@@ -53,6 +52,10 @@ class SettingsRepository(
     suspend fun hasPassword(userId: Long): Boolean =
         userDao.getPasswordHash(userId) != null
 
+    /**
+     * Смена пароля выполняется только при наличии сети, чтобы локальный хеш
+     * не расходился с сервером.
+     */
     suspend fun changePassword(
         userId: Long,
         newPassword: String,
@@ -80,13 +83,6 @@ class SettingsRepository(
         val now = System.currentTimeMillis()
         val hash = HashUtils.sha256(newPassword)
 
-        suspend fun persistLocal(isSynced: Boolean) {
-            userDao.updatePassword(userId, hash, now, isSynced = isSynced)
-            settingsDao.setValue(
-                AppSettingEntity(key(userId), now.toString())
-            )
-        }
-
         return try {
             val response = api.changePassword(
                 userId,
@@ -94,8 +90,8 @@ class SettingsRepository(
             )
             val body = response.body()
             if (response.isSuccessful && (body == null || body.success)) {
-                persistLocal(isSynced = true)
-                eventLogger.log(userId, "password_changed")
+                userDao.updatePassword(userId, hash, now, isSynced = true)
+                settingsDao.setValue(AppSettingEntity(key(userId), now.toString()))
                 Result.Success(Unit)
             } else {
                 val message = body?.message ?: parseServerErrorMessage(
@@ -107,15 +103,9 @@ class SettingsRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (_: IOException) {
-            persistLocal(isSynced = false)
-            eventLogger.log(userId, "password_changed_offline")
-            Result.Success(Unit)
+            Result.Error("Для смены пароля нужен интернет")
         } catch (e: Exception) {
             Result.Error(e.toUserMessage("Не удалось сменить пароль"))
         }
-    }
-
-    suspend fun logLogin(userId: Long) {
-        eventLogger.log(userId, "login")
     }
 }

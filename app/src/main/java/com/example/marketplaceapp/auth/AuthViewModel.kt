@@ -62,7 +62,6 @@ class AuthViewModel(
             } else null
         if (validationError != null) {
             _uiState.update { it.copy(error = validationError) }
-            sendEffect(validationError)
             return
         }
 
@@ -83,12 +82,10 @@ class AuthViewModel(
                         sendEffect("Добро пожаловать!")
                     } else {
                         _uiState.update { it.copy(isLoading = false, error = body.message) }
-                        sendEffect(body.message)
                     }
                 }
                 is Result.Error -> {
                     _uiState.update { it.copy(isLoading = false, error = result.message) }
-                    sendEffect(result.message)
                 }
             }
         }
@@ -116,7 +113,6 @@ class AuthViewModel(
             }
         if (error != null) {
             _uiState.update { it.copy(error = error) }
-            sendEffect(error)
             return
         }
 
@@ -148,12 +144,10 @@ class AuthViewModel(
                         sendEffect("Регистрация выполнена")
                     } else {
                         _uiState.update { it.copy(isLoading = false, error = body.message) }
-                        sendEffect(body.message)
                     }
                 }
                 is Result.Error -> {
                     _uiState.update { it.copy(isLoading = false, error = result.message) }
-                    sendEffect(result.message)
                 }
             }
         }

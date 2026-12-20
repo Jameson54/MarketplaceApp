@@ -2,10 +2,8 @@ package com.example.marketplaceapp.data.repository
 
 import com.example.marketplaceapp.data.Result
 import com.example.marketplaceapp.data.api.ApiService
-import com.example.marketplaceapp.data.local.AppEventEntity
 import com.example.marketplaceapp.data.local.CacheMetaDao
 import com.example.marketplaceapp.data.local.CacheMetaEntity
-import com.example.marketplaceapp.data.local.EventDao
 import com.example.marketplaceapp.data.local.ListingDao
 import com.example.marketplaceapp.data.local.ListingEntity
 import com.example.marketplaceapp.data.model.*
@@ -14,7 +12,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.test.runTest
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -27,8 +27,8 @@ class ListingRepositoryTest {
     fun refreshRespectsTtlAndInvalidatesDeletedSyncedListings() = runTest {
         val dao = FakeListingDao()
         val metaDao = FakeCacheMetaDao()
-        val api = FakeApiService()
-        val repo = ListingRepository(api, dao, metaDao, AppEventLogger(FakeEventDao()))
+        val api = FakeListingApiService()
+        val repo = ListingRepository(api, dao, metaDao)
 
         api.serverListings = listOf(
             sampleDto(id = 1L, title = "Дом 1"),
@@ -58,23 +58,10 @@ class ListingRepositoryTest {
     fun offlineListingCreationGetsNegativeTempIdAndSyncsLater() = runTest {
         val dao = FakeListingDao()
         val metaDao = FakeCacheMetaDao()
-        val api = FakeApiService().apply { failNetworkOnCreate = true }
-        val repo = ListingRepository(api, dao, metaDao, AppEventLogger(FakeEventDao()))
+        val api = FakeListingApiService().apply { failNetworkOnCreate = true }
+        val repo = ListingRepository(api, dao, metaDao)
 
-        val req = CreateListingRequest(
-            userId = 10L,
-            category = PropertyCategories.HOUSE,
-            title = "Офлайн дом",
-            description = "Описание",
-            price = 50_000.0,
-            priceDisplay = "50.000 ₽",
-            listingServer = "01",
-            mediaId = null,
-            mediaType = null,
-            showContacts = "tg,vk"
-        )
-
-        val offlineResult = repo.createListing(req)
+        val offlineResult = repo.createListing(sampleCreateRequest("Офлайн дом"))
         assertTrue(offlineResult is Result.Success)
         val stored = dao.getUnsynced()
         assertEquals(1, stored.size)
@@ -89,15 +76,66 @@ class ListingRepositoryTest {
         assertEquals(listOf(77L), dao.getUserListings(10L).map { it.id })
     }
 
+    @Test
+    fun offlineDeleteLeavesServerListingInRoomAndReturnsError() = runTest {
+        val dao = FakeListingDao()
+        val metaDao = FakeCacheMetaDao()
+        val api = FakeListingApiService().apply { failNetworkOnDelete = true }
+        val repo = ListingRepository(api, dao, metaDao)
+
+        dao.upsert(sampleDto(id = 55L, title = "Серверный лот").let {
+            ListingEntity(
+                id = 55L, userId = 10L, title = it.title, description = it.description,
+                price = it.price, priceDisplay = it.priceDisplay, category = it.category,
+                listingServer = it.listingServer, isSynced = true
+            )
+        })
+
+        val result = repo.deleteListing(55L)
+        assertTrue(result is Result.Error)
+        // Запись не удалена из Room, чтобы не «воскресать» после появления сети
+        assertEquals(1, dao.getUserListings(10L).size)
+    }
+
+    @Test
+    fun syncPendingRemoves4xxRejectedEntryInsteadOfLoopingForever() = runTest {
+        val dao = FakeListingDao()
+        val metaDao = FakeCacheMetaDao()
+        val api = FakeListingApiService().apply { failNetworkOnCreate = true }
+        val repo = ListingRepository(api, dao, metaDao)
+
+        repo.createListing(sampleCreateRequest("Невалидный лот"))
+        assertEquals(1, dao.getUnsynced().size)
+
+        api.failNetworkOnCreate = false
+        api.rejectCreateWith400 = true
+        repo.syncPendingListings()
+
+        assertTrue(dao.getUnsynced().isEmpty())
+    }
+
     @Test(expected = CancellationException::class)
     fun cancellationExceptionIsRethrown() = runTest {
         val dao = FakeListingDao()
         val metaDao = FakeCacheMetaDao()
-        val api = FakeApiService().apply { throwCancellationOnGetServer = true }
-        val repo = ListingRepository(api, dao, metaDao, AppEventLogger(FakeEventDao()))
+        val api = FakeListingApiService().apply { throwCancellationOnGetServer = true }
+        val repo = ListingRepository(api, dao, metaDao)
 
         repo.refreshServerListings("01", PropertyCategories.HOUSE, force = true)
     }
+
+    private fun sampleCreateRequest(title: String) = CreateListingRequest(
+        userId = 10L,
+        category = PropertyCategories.HOUSE,
+        title = title,
+        description = "Описание",
+        price = 50_000.0,
+        priceDisplay = "50.000 ₽",
+        listingServer = "01",
+        mediaId = null,
+        mediaType = null,
+        showContacts = ListingRepository.DEFAULT_SHOW_CONTACTS
+    )
 
     private fun sampleDto(id: Long, title: String) = ListingDto(
         id = id,
@@ -116,7 +154,7 @@ class ListingRepositoryTest {
     )
 }
 
-private class FakeCacheMetaDao : CacheMetaDao {
+internal class FakeCacheMetaDao : CacheMetaDao {
     private val map = mutableMapOf<String, Long>()
     override suspend fun getUpdatedAt(key: String): Long? = map[key]
     override suspend fun upsert(meta: CacheMetaEntity) {
@@ -124,13 +162,7 @@ private class FakeCacheMetaDao : CacheMetaDao {
     }
 }
 
-private class FakeEventDao : EventDao {
-    override suspend fun insert(event: AppEventEntity) = Unit
-    override fun observeEvents(userId: Long): Flow<List<AppEventEntity>> = MutableStateFlow(emptyList())
-    override suspend fun getRecent(limit: Int): List<AppEventEntity> = emptyList()
-}
-
-private class FakeListingDao : ListingDao {
+internal class FakeListingDao : ListingDao {
     private val items = MutableStateFlow<List<ListingEntity>>(emptyList())
 
     override fun observeUserListings(userId: Long): Flow<List<ListingEntity>> =
@@ -181,10 +213,12 @@ private class FakeListingDao : ListingDao {
     }
 }
 
-private class FakeApiService : ApiService {
+private class FakeListingApiService : ApiService {
     var serverListings: List<ListingDto> = emptyList()
     var getServerListingsCalls: Int = 0
     var failNetworkOnCreate: Boolean = false
+    var rejectCreateWith400: Boolean = false
+    var failNetworkOnDelete: Boolean = false
     var throwCancellationOnGetServer: Boolean = false
     var nextCreatedId: Long = 100L
 
@@ -196,6 +230,9 @@ private class FakeApiService : ApiService {
 
     override suspend fun createListing(request: CreateListingRequest): Response<ListingDto> {
         if (failNetworkOnCreate) throw IOException("Offline")
+        if (rejectCreateWith400) {
+            return Response.error(400, """{"error":"Bad request"}""".toResponseBody("application/json".toMediaType()))
+        }
         return Response.success(
             ListingDto(
                 id = nextCreatedId++,
@@ -215,18 +252,22 @@ private class FakeApiService : ApiService {
         )
     }
 
-    override suspend fun register(request: RegisterUserRequest): Response<AuthResponse> = TODO()
-    override suspend fun login(request: LoginRequest): Response<AuthResponse> = TODO()
-    override suspend fun changePassword(userId: Long, request: ChangePasswordRequest): Response<AuthResponse> = TODO()
-    override suspend fun getUser(userId: Long): Response<UserDto> = TODO()
-    override suspend fun updateUser(userId: Long, request: UpdateUserRequest): Response<UserDto> = TODO()
-    override suspend fun uploadAvatar(userId: Long, file: MultipartBody.Part): Response<UserDto> = TODO()
-    override suspend fun uploadMedia(file: MultipartBody.Part): Response<MediaUploadResponse> = TODO()
+    override suspend fun deleteListing(id: Long): Response<Void> {
+        if (failNetworkOnDelete) throw IOException("Offline")
+        return Response.success(null)
+    }
+
+    override suspend fun register(request: RegisterUserRequest): Response<AuthResponse> = error("not stubbed")
+    override suspend fun login(request: LoginRequest): Response<AuthResponse> = error("not stubbed")
+    override suspend fun changePassword(userId: Long, request: ChangePasswordRequest): Response<AuthResponse> = error("not stubbed")
+    override suspend fun getUser(userId: Long): Response<UserDto> = error("not stubbed")
+    override suspend fun updateUser(userId: Long, request: UpdateUserRequest): Response<UserDto> = error("not stubbed")
+    override suspend fun uploadAvatar(userId: Long, file: MultipartBody.Part): Response<UserDto> = error("not stubbed")
+    override suspend fun uploadMedia(file: MultipartBody.Part): Response<MediaUploadResponse> = error("not stubbed")
     override suspend fun getUserListings(userId: Long): Response<List<ListingDto>> = Response.success(emptyList())
     override suspend fun recordListingView(id: Long, userId: Long): Response<Map<String, Long>> =
         Response.success(mapOf("viewsCount" to 1L))
-    override suspend fun deleteListing(id: Long): Response<Void> = Response.success(null)
     override suspend fun getChatMessages(server: String, userId: Long?): Response<List<ChatMessageDto>> =
         Response.success(emptyList())
-    override suspend fun sendChatMessage(request: ChatMessageDto): Response<ChatMessageDto> = TODO()
+    override suspend fun sendChatMessage(request: ChatMessageDto): Response<ChatMessageDto> = error("not stubbed")
 }

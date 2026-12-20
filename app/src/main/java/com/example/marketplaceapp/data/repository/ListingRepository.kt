@@ -29,7 +29,6 @@ class ListingRepository(
     private val api: ApiService,
     private val listingDao: ListingDao,
     private val cacheMetaDao: CacheMetaDao,
-    private val eventLogger: AppEventLogger,
     private val mediaFileHelper: MediaFileHelper? = null
 ) {
 
@@ -39,22 +38,25 @@ class ListingRepository(
     fun observeServerListings(server: String, category: String): Flow<List<ListingDto>> =
         listingDao.observeServerListings(server, category).map { list -> list.map { it.toDto() } }
 
+    fun detectMediaType(uri: Uri): String? = mediaFileHelper?.detectMediaType(uri)
+
     /**
-     * Стратегия "сначала кэш, потом сеть" + TTL-инвалидация и доотправка офлайн-объявлений.
+     * Сначала доотправляем накопленные офлайн-объявления, и только затем
+     * проверяем свежесть кэша по TTL (включая пустой кэш).
      */
     suspend fun refreshServerListings(
         server: String,
         category: String,
         force: Boolean = false
     ): Result<List<ListingDto>> {
-        val metaKey = serverCacheKey(server, category)
-        val cached = listingDao.getServerListings(server, category)
-        if (!force && cached.isNotEmpty() && isCacheFresh(metaKey)) {
-            return Result.Success(cached.map { it.toDto() })
+        if (listingDao.getUnsynced().isNotEmpty()) {
+            syncPendingListings()
         }
 
-        // Перед загрузкой свежих данных пробуем синхронизировать локально созданные объявления
-        syncPendingListings()
+        val metaKey = serverCacheKey(server, category)
+        if (!force && isCacheFresh(metaKey)) {
+            return Result.Success(listingDao.getServerListings(server, category).map { it.toDto() })
+        }
 
         return try {
             val response = api.getServerListings(server, category)
@@ -104,13 +106,6 @@ class ListingRepository(
             isSynced = false
         )
         listingDao.upsert(local)
-        eventLogger.log(
-            userId = request.userId,
-            eventType = "listing_created",
-            server = request.listingServer,
-            category = request.category,
-            payload = request.title
-        )
         val localDto = local.toDto()
 
         return try {
@@ -139,28 +134,35 @@ class ListingRepository(
         }
     }
 
+    /**
+     * Локальные несинхронизированные записи (id < 0) удаляются сразу из Room.
+     * Серверные записи удаляются из Room только после подтверждения сервером (2xx или 404),
+     * чтобы удалённое без сети объявление не «воскресало» после обновления кэша.
+     */
     suspend fun deleteListing(id: Long): Result<Unit> {
-        val listing = listingDao.getById(id)
-        listingDao.deleteById(id)
-        eventLogger.log(
-            userId = listing?.userId ?: 0L,
-            eventType = "listing_deleted",
-            server = listing?.listingServer,
-            category = listing?.category
-        )
-        // Локальные несинхронизированные записи имеют отрицательный id — на сервере их ещё нет
-        if (id < 0L) return Result.Success(Unit)
+        if (id < 0L) {
+            listingDao.deleteById(id)
+            return Result.Success(Unit)
+        }
 
         return try {
             val response = api.deleteListing(id)
-            if (response.isSuccessful) Result.Success(Unit)
-            else Result.Error("Ошибка удаления: ${response.code()}", response.code())
+            if (response.isSuccessful || response.code() == 404) {
+                listingDao.deleteById(id)
+                Result.Success(Unit)
+            } else {
+                val message = parseServerErrorMessage(
+                    response.errorBody()?.string(),
+                    "Ошибка удаления: ${response.code()}"
+                )
+                Result.Error(message, response.code())
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (_: IOException) {
-            Result.Success(Unit)
+            Result.Error("Нет сети — объявление не удалено")
         } catch (e: Exception) {
-            Result.Error(e.toUserMessage())
+            Result.Error(e.toUserMessage("Не удалось удалить объявление"))
         }
     }
 
@@ -182,6 +184,7 @@ class ListingRepository(
     suspend fun uploadMedia(uri: Uri, mediaType: String?): Result<String> {
         val helper = mediaFileHelper ?: return Result.Error("Не удалось подготовить файл")
         val resolvedType = mediaType ?: helper.detectMediaType(uri)
+            ?: return Result.Error("Поддерживаются только фото и видео")
         val file = helper.copyUriToCache(uri, prefix = "upload", mediaType = resolvedType)
             ?: return Result.Error("Не удалось прочитать выбранный файл")
         return try {
@@ -192,7 +195,6 @@ class ListingRepository(
     }
 
     suspend fun uploadMedia(file: File, mediaType: String?): Result<String> = try {
-        eventLogger.log(0L, "media_upload", payload = file.name)
         val mime = when (mediaType) {
             "photo" -> "image/jpeg"
             "video" -> "video/mp4"
@@ -240,11 +242,13 @@ class ListingRepository(
                 if (response.isSuccessful && remote != null) {
                     listingDao.deleteById(entity.id)
                     listingDao.upsert(remote.toEntity(isSynced = true))
+                } else if (response.code() in 400..499) {
+                    // Запись отклонена сервером (4xx) — убираем из очереди, чтобы не крутить бесконечно
+                    listingDao.deleteById(entity.id)
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                // Остановимся, если сеть всё ещё недоступна
                 break
             }
         }
@@ -256,7 +260,7 @@ class ListingRepository(
     }
 
     companion object {
-        private const val DEFAULT_SHOW_CONTACTS = "tg,vk"
+        const val DEFAULT_SHOW_CONTACTS = "phone,vk,discord"
         private val CACHE_TTL_MS = TimeUnit.MINUTES.toMillis(2)
         private val localIdCounter = AtomicLong(-System.currentTimeMillis())
 

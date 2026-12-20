@@ -123,18 +123,6 @@ interface ChatDao {
 }
 
 @Dao
-interface EventDao {
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun insert(event: AppEventEntity)
-
-    @Query("SELECT * FROM app_events WHERE userId = :userId ORDER BY createdAt DESC")
-    fun observeEvents(userId: Long): Flow<List<AppEventEntity>>
-
-    @Query("SELECT * FROM app_events ORDER BY createdAt DESC LIMIT :limit")
-    suspend fun getRecent(limit: Int = 100): List<AppEventEntity>
-}
-
-@Dao
 interface SettingsDao {
     @Query("SELECT value FROM app_settings WHERE key = :key")
     suspend fun getValue(key: String): String?

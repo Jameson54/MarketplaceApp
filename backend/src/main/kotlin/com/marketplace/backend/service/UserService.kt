@@ -35,8 +35,8 @@ class UserService(private val userRepository: UserRepository) {
 
         request.nickname?.let { user.nickname = it }
         request.phone?.let { user.phone = it }
-        request.vkLink?.let { user.vkLink = it }
-        request.discord?.let { user.discord = it }
+        request.vkLink?.let { user.vkLink = it.ifBlank { null } }
+        request.discord?.let { user.discord = it.ifBlank { null } }
         request.servers?.let { user.servers = it }
         user.lastProfileUpdate = LocalDateTime.now()
 

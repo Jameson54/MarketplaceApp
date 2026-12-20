@@ -28,9 +28,7 @@ import com.example.marketplaceapp.data.model.ChatMessageDto
 import com.example.marketplaceapp.ui.components.*
 import com.example.marketplaceapp.ui.icons.AppIcons
 import com.example.marketplaceapp.ui.theme.*
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import com.example.marketplaceapp.util.DateUtils
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -272,8 +270,11 @@ private fun MessageBubble(message: ChatMessageDto) {
                         ),
                         color = if (message.isMine) BrandGoldBright else AccentCyan
                     )
+                    val formattedTime = remember(message.timestamp) {
+                        DateUtils.formatTime(message.timestamp)
+                    }
                     Text(
-                        text = formatTime(message.timestamp),
+                        text = formattedTime,
                         style = MaterialTheme.typography.labelSmall,
                         color = TextSecondary
                     )
@@ -296,6 +297,3 @@ private fun MessageBubble(message: ChatMessageDto) {
         }
     }
 }
-
-private fun formatTime(timestamp: Long): String =
-    SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(timestamp))

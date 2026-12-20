@@ -8,14 +8,15 @@ import com.example.marketplaceapp.data.model.AuthResponse
 import com.example.marketplaceapp.data.model.LoginRequest
 import com.example.marketplaceapp.data.model.RegisterUserRequest
 import com.example.marketplaceapp.data.parseServerErrorMessage
+import com.example.marketplaceapp.data.toUserMessage
 import com.example.marketplaceapp.util.DateUtils
 import com.example.marketplaceapp.util.HashUtils
 import kotlinx.coroutines.CancellationException
+import java.io.IOException
 
 class AuthRepository(
     private val api: ApiService,
-    private val userDao: UserDao,
-    private val settingsRepository: SettingsRepository
+    private val userDao: UserDao
 ) {
 
     suspend fun registerUser(request: RegisterUserRequest): Result<AuthResponse> {
@@ -26,8 +27,6 @@ class AuthRepository(
                 if (body.success && body.user != null) {
                     val user = body.user
                     val hash = HashUtils.sha256(request.password)
-                    // Не выставляем passwordChangedAt при регистрации, если сервер вернул null —
-                    // иначе новый пользователь будет заблокирован от смены пароля на 14 дней.
                     val changedAt = DateUtils.parseServerTimestamp(user.lastPasswordChange)
                     if (user.userId != null) {
                         userDao.upsert(
@@ -37,7 +36,6 @@ class AuthRepository(
                                 isSynced = true
                             )
                         )
-                        settingsRepository.logLogin(user.userId)
                     }
                     Result.Success(body)
                 } else {
@@ -52,15 +50,16 @@ class AuthRepository(
             }
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
+        } catch (_: IOException) {
             Result.Error("Нет соединения с сервером. Для регистрации нужен интернет.")
+        } catch (e: Exception) {
+            Result.Error(e.toUserMessage("Ошибка регистрации"))
         }
     }
 
     suspend fun login(login: String, password: String): Result<AuthResponse> {
         val normalizedLogin = login.trim()
         val hash = HashUtils.sha256(password)
-
         val local = userDao.getUserByLogin(normalizedLogin)
 
         return try {
@@ -79,7 +78,6 @@ class AuthRepository(
                                 isSynced = true
                             )
                         )
-                        settingsRepository.logLogin(user.userId)
                     }
                     Result.Success(body)
                 } else {
@@ -94,14 +92,15 @@ class AuthRepository(
             }
         } catch (e: CancellationException) {
             throw e
-        } catch (_: Exception) {
-            // Офлайн-вход по сохранённому хешу пароля при отсутствии соединения с сервером
+        } catch (_: IOException) {
+            // Офлайн-вход срабатывает строго при потере сети (IOException), а не при любой ошибке парсинга
             if (local?.passwordHash == hash) {
-                settingsRepository.logLogin(local.userId)
                 Result.Success(AuthResponse(true, "Вход выполнен (офлайн)", local.toDto()))
             } else {
                 Result.Error(if (local == null) "Нет соединения с сервером" else "Неверный пароль")
             }
+        } catch (e: Exception) {
+            Result.Error(e.toUserMessage("Ошибка входа"))
         }
     }
 }

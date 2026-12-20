@@ -1,14 +1,11 @@
 package com.example.marketplaceapp.auth
 
 import com.example.marketplaceapp.data.api.ApiService
-import com.example.marketplaceapp.data.local.AppEventEntity
 import com.example.marketplaceapp.data.local.AppSettingEntity
-import com.example.marketplaceapp.data.local.EventDao
 import com.example.marketplaceapp.data.local.SettingsDao
 import com.example.marketplaceapp.data.local.UserDao
 import com.example.marketplaceapp.data.local.UserEntity
 import com.example.marketplaceapp.data.model.*
-import com.example.marketplaceapp.data.repository.AppEventLogger
 import com.example.marketplaceapp.data.repository.AuthRepository
 import com.example.marketplaceapp.data.repository.SettingsRepository
 import kotlinx.coroutines.Dispatchers
@@ -47,7 +44,7 @@ class AuthViewModelTest {
 
     @Test
     fun shortLoginSetsValidationErrorWithoutNetworkCall() = runTest {
-        val viewModel = AuthViewModel(createAuthRepository(loginSuccess = true))
+        val viewModel = AuthViewModel(AuthRepository(AuthFakeApi(loginSuccess = true), InMemoryUserDao()))
 
         viewModel.onEvent(AuthEvent.SubmitLogin("ab", "123456"))
 
@@ -59,13 +56,9 @@ class AuthViewModelTest {
     fun validLoginTransitionsToCompleteAndDoesNotLockPasswordChange() = runTest {
         val userDao = InMemoryUserDao()
         val settingsDao = InMemorySettingsDao()
-        val settingsRepo = SettingsRepository(
-            api = AuthFakeApi(loginSuccess = true),
-            userDao = userDao,
-            settingsDao = settingsDao,
-            eventLogger = AppEventLogger(NoOpEventDao())
-        )
-        val authRepo = AuthRepository(AuthFakeApi(loginSuccess = true), userDao, settingsRepo)
+        val api = AuthFakeApi(loginSuccess = true)
+        val settingsRepo = SettingsRepository(api = api, userDao = userDao, settingsDao = settingsDao)
+        val authRepo = AuthRepository(api, userDao)
         val viewModel = AuthViewModel(authRepo)
 
         viewModel.onEvent(AuthEvent.SubmitLogin("ivan_2026", "secret123"))
@@ -75,20 +68,11 @@ class AuthViewModelTest {
         assertEquals(AuthStep.COMPLETE, state.step)
         assertEquals(42L, state.userId)
         assertNull(state.error)
-        // Новый пользователь с lastPasswordChange == null может сразу сменить пароль
         assertEquals(true, settingsRepo.canChangePassword(42L))
-    }
-
-    private fun createAuthRepository(loginSuccess: Boolean): AuthRepository {
-        val userDao = InMemoryUserDao()
-        val settingsDao = InMemorySettingsDao()
-        val api = AuthFakeApi(loginSuccess)
-        val settingsRepo = SettingsRepository(api, userDao, settingsDao, AppEventLogger(NoOpEventDao()))
-        return AuthRepository(api, userDao, settingsRepo)
     }
 }
 
-private class InMemoryUserDao : UserDao {
+internal class InMemoryUserDao : UserDao {
     private val users = MutableStateFlow<Map<Long, UserEntity>>(emptyMap())
     override fun observeUser(userId: Long): Flow<UserEntity?> = users.map { it[userId] }
     override suspend fun getUser(userId: Long): UserEntity? = users.value[userId]
@@ -105,19 +89,13 @@ private class InMemoryUserDao : UserDao {
     override suspend fun getPasswordHashByLogin(login: String): String? = getUserByLogin(login)?.passwordHash
 }
 
-private class InMemorySettingsDao : SettingsDao {
+internal class InMemorySettingsDao : SettingsDao {
     private val values = MutableStateFlow<Map<String, String>>(emptyMap())
     override suspend fun getValue(key: String): String? = values.value[key]
     override fun observeValue(key: String): Flow<String?> = values.map { it[key] }
     override suspend fun setValue(setting: AppSettingEntity) {
         values.value = values.value + (setting.key to setting.value)
     }
-}
-
-private class NoOpEventDao : EventDao {
-    override suspend fun insert(event: AppEventEntity) = Unit
-    override fun observeEvents(userId: Long): Flow<List<AppEventEntity>> = MutableStateFlow(emptyList())
-    override suspend fun getRecent(limit: Int): List<AppEventEntity> = emptyList()
 }
 
 private class AuthFakeApi(private val loginSuccess: Boolean) : ApiService {
@@ -145,17 +123,17 @@ private class AuthFakeApi(private val loginSuccess: Boolean) : ApiService {
         }
     }
 
-    override suspend fun register(request: RegisterUserRequest): Response<AuthResponse> = TODO()
-    override suspend fun changePassword(userId: Long, request: ChangePasswordRequest): Response<AuthResponse> = TODO()
-    override suspend fun getUser(userId: Long): Response<UserDto> = TODO()
-    override suspend fun updateUser(userId: Long, request: UpdateUserRequest): Response<UserDto> = TODO()
-    override suspend fun uploadAvatar(userId: Long, file: MultipartBody.Part): Response<UserDto> = TODO()
-    override suspend fun uploadMedia(file: MultipartBody.Part): Response<MediaUploadResponse> = TODO()
-    override suspend fun createListing(request: CreateListingRequest): Response<ListingDto> = TODO()
-    override suspend fun getUserListings(userId: Long): Response<List<ListingDto>> = TODO()
-    override suspend fun getServerListings(server: String, category: String): Response<List<ListingDto>> = TODO()
-    override suspend fun recordListingView(id: Long, userId: Long): Response<Map<String, Long>> = TODO()
-    override suspend fun deleteListing(id: Long): Response<Void> = TODO()
-    override suspend fun getChatMessages(server: String, userId: Long?): Response<List<ChatMessageDto>> = TODO()
-    override suspend fun sendChatMessage(request: ChatMessageDto): Response<ChatMessageDto> = TODO()
+    override suspend fun register(request: RegisterUserRequest): Response<AuthResponse> = error("not stubbed")
+    override suspend fun changePassword(userId: Long, request: ChangePasswordRequest): Response<AuthResponse> = error("not stubbed")
+    override suspend fun getUser(userId: Long): Response<UserDto> = error("not stubbed")
+    override suspend fun updateUser(userId: Long, request: UpdateUserRequest): Response<UserDto> = error("not stubbed")
+    override suspend fun uploadAvatar(userId: Long, file: MultipartBody.Part): Response<UserDto> = error("not stubbed")
+    override suspend fun uploadMedia(file: MultipartBody.Part): Response<MediaUploadResponse> = error("not stubbed")
+    override suspend fun createListing(request: CreateListingRequest): Response<ListingDto> = error("not stubbed")
+    override suspend fun getUserListings(userId: Long): Response<List<ListingDto>> = error("not stubbed")
+    override suspend fun getServerListings(server: String, category: String): Response<List<ListingDto>> = error("not stubbed")
+    override suspend fun recordListingView(id: Long, userId: Long): Response<Map<String, Long>> = error("not stubbed")
+    override suspend fun deleteListing(id: Long): Response<Void> = error("not stubbed")
+    override suspend fun getChatMessages(server: String, userId: Long?): Response<List<ChatMessageDto>> = error("not stubbed")
+    override suspend fun sendChatMessage(request: ChatMessageDto): Response<ChatMessageDto> = error("not stubbed")
 }

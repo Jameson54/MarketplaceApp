@@ -1,10 +1,9 @@
 package com.example.marketplaceapp.create
 
-import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -18,6 +17,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -27,6 +27,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import coil.compose.AsyncImage
 import com.example.marketplaceapp.MarketplaceApplication
 import com.example.marketplaceapp.data.model.PropertyCategories
 import com.example.marketplaceapp.ui.components.*
@@ -50,33 +51,18 @@ fun CreateScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
-    val app = LocalContext.current.applicationContext as MarketplaceApplication
-
-    var mediaUri by rememberSaveable { mutableStateOf<Uri?>(null) }
-    var mediaType by rememberSaveable { mutableStateOf<String?>(null) }
+    var expandedServer by rememberSaveable { mutableStateOf(false) }
 
     val mediaLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
-    ) { uri: Uri? ->
+        contract = ActivityResultContracts.PickVisualMedia()
+    ) { uri ->
         if (uri != null) {
-            mediaType = app.container.mediaFileHelper.detectMediaType(uri)
-            mediaUri = uri
+            viewModel.onEvent(CreateEvent.MediaPicked(uri))
         }
     }
 
-    var title by rememberSaveable { mutableStateOf("") }
-    var description by rememberSaveable { mutableStateOf("") }
-    var priceText by rememberSaveable { mutableStateOf("") }
-    var selectedCategory by rememberSaveable { mutableStateOf(PropertyCategories.HOUSE) }
-    var selectedServer by rememberSaveable { mutableStateOf(GameServers.DEFAULT) }
-    var expandedServer by rememberSaveable { mutableStateOf(false) }
-
-    val price = remember(priceText) {
-        runCatching { PriceFormatter.parse(priceText) }.getOrDefault(0.0)
-    }
-    val canSubmit = title.isNotBlank() && description.isNotBlank() && price > 0.0
     val fieldShape = RoundedCornerShape(12.dp)
-    val categoryColor = categoryAccentColor(selectedCategory)
+    val categoryColor = categoryAccentColor(uiState.selectedCategory)
 
     LaunchedEffect(uiState.isSuccess) {
         if (uiState.isSuccess) {
@@ -143,13 +129,11 @@ fun CreateScreen(
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         items(PropertyCategories.all, key = { it.key }) { cat ->
-                            val selected = cat.key == selectedCategory
+                            val selected = cat.key == uiState.selectedCategory
                             val accent = categoryAccentColor(cat.key)
                             val tint = categoryTintColor(cat.key)
                             Surface(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .clickable { selectedCategory = cat.key },
+                                onClick = { viewModel.onEvent(CreateEvent.CategorySelected(cat.key)) },
                                 shape = RoundedCornerShape(10.dp),
                                 color = if (selected) tint else CarbonElevated,
                                 border = BorderStroke(1.dp, if (selected) accent else CarbonBorder)
@@ -185,7 +169,7 @@ fun CreateScreen(
                         onExpandedChange = { expandedServer = !expandedServer }
                     ) {
                         OutlinedTextField(
-                            value = "СЕРВЕР $selectedServer",
+                            value = "СЕРВЕР ${uiState.selectedServer}",
                             onValueChange = {},
                             readOnly = true,
                             label = { Text("Игровой сервер") },
@@ -214,7 +198,7 @@ fun CreateScreen(
                                 DropdownMenuItem(
                                     text = { Text("Сервер $server") },
                                     onClick = {
-                                        selectedServer = server
+                                        viewModel.onEvent(CreateEvent.ServerSelected(server))
                                         expandedServer = false
                                     }
                                 )
@@ -230,9 +214,9 @@ fun CreateScreen(
                     accentColor = BrandGold
                 ) {
                     OutlinedTextField(
-                        value = title,
-                        onValueChange = { title = it },
-                        label = { Text("Название") },
+                        value = uiState.title,
+                        onValueChange = { viewModel.onEvent(CreateEvent.TitleChanged(it)) },
+                        label = { Text("Название *") },
                         placeholder = { Text("Например: Особняк на Рублёвке") },
                         shape = fieldShape,
                         modifier = Modifier.fillMaxWidth(),
@@ -240,18 +224,18 @@ fun CreateScreen(
                     )
                     Spacer(Modifier.height(10.dp))
                     OutlinedTextField(
-                        value = description,
-                        onValueChange = { description = it },
-                        label = { Text("Описание") },
+                        value = uiState.description,
+                        onValueChange = { viewModel.onEvent(CreateEvent.DescriptionChanged(it)) },
+                        label = { Text("Описание *") },
                         shape = fieldShape,
                         modifier = Modifier.fillMaxWidth(),
                         minLines = 3
                     )
                     Spacer(Modifier.height(10.dp))
                     OutlinedTextField(
-                        value = priceText,
-                        onValueChange = { priceText = PriceFormatter.format(it) },
-                        label = { Text("Цена") },
+                        value = uiState.priceText,
+                        onValueChange = { viewModel.onEvent(CreateEvent.PriceChanged(it)) },
+                        label = { Text("Цена *") },
                         placeholder = { Text("100.000.000") },
                         shape = fieldShape,
                         modifier = Modifier.fillMaxWidth(),
@@ -259,7 +243,7 @@ fun CreateScreen(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         supportingText = {
                             Text(
-                                text = "К ПОКАЗУ: ${PriceFormatter.display(priceText)}",
+                                text = "К ПОКАЗУ: ${PriceFormatter.display(uiState.priceText)}",
                                 color = BrandGoldBright,
                                 style = MaterialTheme.typography.labelSmall.copy(fontStyle = FontStyle.Italic)
                             )
@@ -273,29 +257,42 @@ fun CreateScreen(
                     icon = AppIcons.Image,
                     accentColor = AccentViolet
                 ) {
-                    if (mediaUri != null) {
+                    if (uiState.mediaUri != null) {
+                        if (uiState.mediaType == "photo") {
+                            AsyncImage(
+                                model = uiState.mediaUri,
+                                contentDescription = "Превью фото",
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(160.dp)
+                                    .clip(RoundedCornerShape(12.dp)),
+                                contentScale = ContentScale.Crop
+                            )
+                            Spacer(Modifier.height(8.dp))
+                        }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             TagPill(
-                                text = if (mediaType == "video") "ВИДЕО ВЫБРАНО" else "ФОТО ВЫБРАНО",
+                                text = if (uiState.mediaType == "video") "ВИДЕО ВЫБРАНО" else "ФОТО ВЫБРАНО",
                                 background = AccentVioletTint,
                                 contentColor = AccentViolet,
-                                icon = if (mediaType == "video") AppIcons.Video else AppIcons.Image
+                                icon = if (uiState.mediaType == "video") AppIcons.Video else AppIcons.Image
                             )
-                            TextButton(onClick = {
-                                mediaUri = null
-                                mediaType = null
-                            }) {
-                                Text("УДАЛИТЬ", color = StreetCrimson)
+                            TextButton(onClick = { viewModel.onEvent(CreateEvent.MediaCleared) }) {
+                                Text("УБРАТЬ ФАЙЛ", color = StreetCrimson)
                             }
                         }
                         Spacer(Modifier.height(8.dp))
                     }
                     OutlinedButton(
-                        onClick = { mediaLauncher.launch("*/*") },
+                        onClick = {
+                            mediaLauncher.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
+                            )
+                        },
                         shape = RoundedCornerShape(12.dp),
                         border = BorderStroke(1.dp, AccentViolet.copy(alpha = 0.5f)),
                         modifier = Modifier
@@ -310,7 +307,7 @@ fun CreateScreen(
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            text = if (mediaUri == null) "ПРИКРЕПИТЬ ФОТО / ВИДЕО" else "ЗАМЕНИТЬ ФАЙЛ",
+                            text = if (uiState.mediaUri == null) "ПРИКРЕПИТЬ ФОТО / ВИДЕО" else "ЗАМЕНИТЬ ФАЙЛ",
                             style = MaterialTheme.typography.labelMedium.copy(fontStyle = FontStyle.Italic),
                             color = TextPrimary
                         )
@@ -319,27 +316,13 @@ fun CreateScreen(
 
                 HasslePrimaryButton(
                     text = "Опубликовать объявление",
-                    onClick = {
-                        viewModel.onEvent(
-                            CreateEvent.CreateListing(
-                                userId = userId,
-                                title = title,
-                                description = description,
-                                price = price,
-                                priceDisplay = PriceFormatter.display(priceText),
-                                category = selectedCategory,
-                                server = selectedServer,
-                                mediaUri = mediaUri,
-                                mediaType = mediaType
-                            )
-                        )
-                    },
-                    enabled = !uiState.isLoading && canSubmit,
+                    onClick = { viewModel.onEvent(CreateEvent.Submit(userId)) },
+                    enabled = uiState.canSubmit,
                     isLoading = uiState.isLoading,
                     icon = AppIcons.Add
                 )
 
-                if (!canSubmit && priceText.isNotBlank() && price <= 0.0) {
+                if (!uiState.canSubmit && uiState.priceText.isNotBlank() && uiState.price <= 0.0) {
                     StatusMessage(message = "Введите цену больше нуля", isError = true)
                 }
 

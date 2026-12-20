@@ -166,7 +166,10 @@ fun LoginScreen(
                                 )
                                 OutlinedTextField(
                                     value = loginText,
-                                    onValueChange = { loginText = it.filter { ch -> ch.isLetterOrDigit() || ch in "_.-" } },
+                                    onValueChange = {
+                                        loginText = it.filter { ch -> ch.isLetterOrDigit() || ch in "_.-" }
+                                        if (uiState.error != null) viewModel.onEvent(AuthEvent.ResetError)
+                                    },
                                     label = { Text("Логин") },
                                     placeholder = { Text("ivan_2026") },
                                     leadingIcon = {
@@ -179,7 +182,10 @@ fun LoginScreen(
                                 )
                                 OutlinedTextField(
                                     value = passwordText,
-                                    onValueChange = { passwordText = it },
+                                    onValueChange = {
+                                        passwordText = it
+                                        if (uiState.error != null) viewModel.onEvent(AuthEvent.ResetError)
+                                    },
                                     label = { Text("Пароль") },
                                     leadingIcon = {
                                         Icon(AppIcons.Lock, contentDescription = null, modifier = Modifier.size(18.dp), tint = BrandGold)
@@ -227,7 +233,10 @@ fun LoginScreen(
                                 }
                                 OutlinedTextField(
                                     value = loginText,
-                                    onValueChange = { loginText = it.filter { ch -> ch.isLetterOrDigit() || ch in "_.-" } },
+                                    onValueChange = {
+                                        loginText = it.filter { ch -> ch.isLetterOrDigit() || ch in "_.-" }
+                                        if (uiState.error != null) viewModel.onEvent(AuthEvent.ResetError)
+                                    },
                                     label = { Text("Логин *") },
                                     placeholder = { Text("Латинские буквы, цифры, _ . -") },
                                     leadingIcon = {
@@ -240,7 +249,10 @@ fun LoginScreen(
                                 )
                                 OutlinedTextField(
                                     value = passwordText,
-                                    onValueChange = { passwordText = it },
+                                    onValueChange = {
+                                        passwordText = it
+                                        if (uiState.error != null) viewModel.onEvent(AuthEvent.ResetError)
+                                    },
                                     label = { Text("Пароль (мин. ${AuthViewModel.MIN_PASSWORD_LENGTH} символов) *") },
                                     leadingIcon = {
                                         Icon(AppIcons.Lock, contentDescription = null, modifier = Modifier.size(18.dp), tint = BrandGold)

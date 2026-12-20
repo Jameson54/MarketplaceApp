@@ -6,7 +6,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -37,39 +36,8 @@ fun EditProfileScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    var isFormInitialized by rememberSaveable { mutableStateOf(false) }
-    var nickname by rememberSaveable { mutableStateOf("") }
-    var phone by rememberSaveable { mutableStateOf("") }
-    var vkLink by rememberSaveable { mutableStateOf("") }
-    var discord by rememberSaveable { mutableStateOf("") }
-    var serversText by rememberSaveable { mutableStateOf("") }
-
-    val selectedServers = remember(serversText) {
-        serversText.split(',')
-            .map { it.trim() }
-            .filter { it.isNotBlank() }
-            .toSet()
-    }
-
-    fun toggleServer(server: String) {
-        val next = if (server in selectedServers) selectedServers - server else selectedServers + server
-        serversText = next.sorted().joinToString(",")
-    }
-
     LaunchedEffect(userId) {
         viewModel.onEvent(EditProfileEvent.Load(userId))
-    }
-
-    LaunchedEffect(uiState.user) {
-        val user = uiState.user
-        if (!isFormInitialized && user != null) {
-            nickname = user.nickname.orEmpty()
-            phone = user.phone.orEmpty()
-            vkLink = user.vkLink.orEmpty()
-            discord = user.discord.orEmpty()
-            serversText = user.servers
-            isFormInitialized = true
-        }
     }
 
     LaunchedEffect(uiState.isSuccess) {
@@ -140,8 +108,8 @@ fun EditProfileScreen(
                             accentColor = BrandGold
                         ) {
                             OutlinedTextField(
-                                value = nickname,
-                                onValueChange = { nickname = it },
+                                value = uiState.nickname,
+                                onValueChange = { viewModel.onEvent(EditProfileEvent.NicknameChanged(it)) },
                                 label = { Text("Никнейм") },
                                 leadingIcon = {
                                     Icon(AppIcons.Gamepad, contentDescription = null, modifier = Modifier.size(18.dp), tint = BrandGold)
@@ -153,8 +121,8 @@ fun EditProfileScreen(
                             )
                             Spacer(Modifier.height(10.dp))
                             OutlinedTextField(
-                                value = phone,
-                                onValueChange = { phone = it },
+                                value = uiState.phone,
+                                onValueChange = { viewModel.onEvent(EditProfileEvent.PhoneChanged(it)) },
                                 label = { Text("Телефон в игре") },
                                 placeholder = { Text("555-1234") },
                                 leadingIcon = {
@@ -174,15 +142,15 @@ fun EditProfileScreen(
                             accentColor = AccentCyan
                         ) {
                             Text(
-                                text = "Пустое поле — оставить без изменений",
+                                text = "Оставьте поле пустым, чтобы убрать контакт",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = TextSecondary,
                                 textAlign = TextAlign.Start
                             )
                             Spacer(Modifier.height(8.dp))
                             OutlinedTextField(
-                                value = vkLink,
-                                onValueChange = { vkLink = it },
+                                value = uiState.vkLink,
+                                onValueChange = { viewModel.onEvent(EditProfileEvent.VkLinkChanged(it)) },
                                 label = { Text("ВКонтакте") },
                                 placeholder = { Text("https://vk.com/...") },
                                 leadingIcon = {
@@ -195,8 +163,8 @@ fun EditProfileScreen(
                             )
                             Spacer(Modifier.height(10.dp))
                             OutlinedTextField(
-                                value = discord,
-                                onValueChange = { discord = it },
+                                value = uiState.discord,
+                                onValueChange = { viewModel.onEvent(EditProfileEvent.DiscordChanged(it)) },
                                 label = { Text("Discord") },
                                 placeholder = { Text("username") },
                                 leadingIcon = {
@@ -223,8 +191,8 @@ fun EditProfileScreen(
                                     row.forEach { server ->
                                         ServerChip(
                                             server = server,
-                                            selected = server in selectedServers,
-                                            onClick = { if (uiState.canEdit) toggleServer(server) },
+                                            selected = server in uiState.selectedServers,
+                                            onClick = { viewModel.onEvent(EditProfileEvent.ToggleServer(server)) },
                                             modifier = Modifier.weight(1f)
                                         )
                                     }
@@ -239,19 +207,8 @@ fun EditProfileScreen(
 
                         HasslePrimaryButton(
                             text = "Сохранить изменения",
-                            onClick = {
-                                viewModel.onEvent(
-                                    EditProfileEvent.UpdateProfile(
-                                        userId = userId,
-                                        nickname = nickname,
-                                        phone = phone,
-                                        vkLink = vkLink.ifBlank { null },
-                                        discord = discord.ifBlank { null },
-                                        servers = selectedServers.sorted().joinToString(",")
-                                    )
-                                )
-                            },
-                            enabled = uiState.canEdit && !uiState.isSaving && nickname.isNotBlank(),
+                            onClick = { viewModel.onEvent(EditProfileEvent.Submit(userId)) },
+                            enabled = uiState.canSubmit,
                             isLoading = uiState.isSaving,
                             icon = AppIcons.Edit
                         )

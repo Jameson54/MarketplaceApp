@@ -42,3 +42,14 @@ CREATE TABLE IF NOT EXISTS listing_views (
 
 CREATE INDEX IF NOT EXISTS idx_listing_views_listing ON listing_views (listing_id);
 CREATE INDEX IF NOT EXISTS idx_listing_views_user ON listing_views (user_id);
+
+CREATE TABLE IF NOT EXISTS chat_messages (
+    id              BIGSERIAL PRIMARY KEY,
+    server          VARCHAR(10) NOT NULL,
+    user_id         BIGINT NOT NULL,
+    sender_nickname VARCHAR(100) NOT NULL,
+    text            TEXT NOT NULL,
+    timestamp       BIGINT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_chat_messages_server ON chat_messages (server, timestamp);

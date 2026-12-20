@@ -19,11 +19,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
-import com.example.marketplaceapp.data.api.RetrofitClient
 import com.example.marketplaceapp.data.model.ListingDto
 import com.example.marketplaceapp.data.model.PropertyCategories
 import com.example.marketplaceapp.ui.icons.AppIcons
 import com.example.marketplaceapp.ui.theme.*
+import com.example.marketplaceapp.util.MediaUrlResolver
 import com.example.marketplaceapp.util.PriceFormatter
 
 @Composable
@@ -47,22 +47,17 @@ fun ListingCard(
         price = listing.price
     )
     val mediaUrl = remember(listing.mediaId) {
-        listing.mediaId?.takeIf { it.isNotBlank() }?.let { raw ->
-            if (raw.startsWith("http://") || raw.startsWith("https://")) raw
-            else "${RetrofitClient.BASE_URL}${raw.trimStart('/')}"
-        }
+        MediaUrlResolver.resolve(listing.mediaId)
     }
 
     Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .clickable {
-                if (!expanded) {
-                    listing.id?.let { id -> onCardClick?.invoke(id) }
-                }
-                expanded = !expanded
-            },
+        onClick = {
+            if (!expanded) {
+                listing.id?.let { id -> onCardClick?.invoke(id) }
+            }
+            expanded = !expanded
+        },
+        modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         color = CarbonSurface,
         border = BorderStroke(1.dp, CarbonBorder)
@@ -155,7 +150,7 @@ fun ListingCard(
                     if (showDeleteButton && onDelete != null) {
                         IconButton(
                             onClick = { listing.id?.let { onDelete(it) } },
-                            modifier = Modifier.size(30.dp)
+                            modifier = Modifier.size(48.dp)
                         ) {
                             Icon(
                                 imageVector = AppIcons.Delete,

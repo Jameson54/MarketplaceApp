@@ -31,10 +31,10 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import coil.compose.AsyncImage
 import com.example.marketplaceapp.MarketplaceApplication
-import com.example.marketplaceapp.data.api.RetrofitClient
 import com.example.marketplaceapp.ui.components.*
 import com.example.marketplaceapp.ui.icons.AppIcons
 import com.example.marketplaceapp.ui.theme.*
+import com.example.marketplaceapp.util.MediaUrlResolver
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -123,10 +123,7 @@ fun ProfileScreen(
                 }
                 else -> {
                     val avatarModel = remember(user.avatarUrl, uiState.avatarVersion) {
-                        user.avatarUrl?.takeIf { it.isNotBlank() }?.let { raw ->
-                            val base = "${RetrofitClient.BASE_URL}${raw.trimStart('/')}"
-                            if (uiState.avatarVersion > 0L) "$base?v=${uiState.avatarVersion}" else base
-                        }
+                        MediaUrlResolver.resolve(user.avatarUrl, uiState.avatarVersion)
                     }
                     val serversCount = remember(user.servers) {
                         user.servers.split(',').count { it.isNotBlank() }

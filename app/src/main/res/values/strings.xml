@@ -1,4 +1,14 @@
-<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">MarketplaceApp</string>
+    <string name="app_name">Hassle Market</string>
+    <string name="nav_home">ГЛАВНАЯ</string>
+    <string name="nav_catalog">КАТАЛОГ</string>
+    <string name="nav_create">ПРОДАТЬ</string>
+    <string name="nav_chat">ЧАТ</string>
+    <string name="nav_profile">ПРОФИЛЬ</string>
+    <string name="action_back">Назад</string>
+    <string name="action_refresh">Обновить</string>
+    <string name="action_retry">ПОВТОР</string>
+    <string name="action_cancel">Отмена</string>
+    <string name="action_delete">Удалить</string>
+    <string name="status_offline_data">Нет сети — показаны сохранённые данные</string>
 </resources>

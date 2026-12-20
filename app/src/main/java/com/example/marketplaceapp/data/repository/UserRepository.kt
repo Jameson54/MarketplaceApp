@@ -29,7 +29,6 @@ class UserRepository(
     private val userDao: UserDao,
     private val listingDao: ListingDao,
     private val cacheMetaDao: CacheMetaDao,
-    private val eventLogger: AppEventLogger,
     private val mediaFileHelper: MediaFileHelper? = null
 ) {
 
@@ -52,19 +51,19 @@ class UserRepository(
     }
 
     /**
-     * Стратегия "сначала кэш, потом сеть" с инвалидацией по TTL.
-     * Если кэш свежий и force == false — возвращаем данные из Room без лишнего запроса.
+     * Сначала доотправляем накопленные офлайн-изменения профиля, и только потом
+     * проверяем свежесть кэша по TTL.
      */
     suspend fun refreshUser(userId: Long, force: Boolean = false): Result<UserDto> {
         val metaKey = userCacheKey(userId)
         val cached = userDao.getUser(userId)
-        if (!force && cached != null && isCacheFresh(metaKey)) {
-            return Result.Success(cached.toDto())
-        }
-
-        // Если были офлайн-изменения профиля — пробуем доотправить их перед чтением
         if (cached != null && !cached.isSynced) {
             syncPendingProfile(cached.toDto(), cached.passwordHash, cached.passwordChangedAt)
+        }
+
+        val currentCached = userDao.getUser(userId)
+        if (!force && currentCached != null && currentCached.isSynced && isCacheFresh(metaKey)) {
+            return Result.Success(currentCached.toDto())
         }
 
         return try {
@@ -97,16 +96,14 @@ class UserRepository(
 
     suspend fun refreshUserListings(userId: Long, force: Boolean = false): Result<List<ListingDto>> {
         val metaKey = userListingsCacheKey(userId)
-        val cached = listingDao.getUserListings(userId)
-        if (!force && cached.isNotEmpty() && isCacheFresh(metaKey)) {
-            return Result.Success(cached.map { it.toDto() })
+        if (!force && isCacheFresh(metaKey)) {
+            return Result.Success(listingDao.getUserListings(userId).map { it.toDto() })
         }
 
         return try {
             val response = api.getUserListings(userId)
             if (response.isSuccessful) {
                 val list = response.body() ?: emptyList()
-                // Атомарно заменяем синхронизированные записи, чтобы удалённые на сервере не оставались в кэше
                 listingDao.replaceSyncedUserListings(userId, list.map { it.toEntity(isSynced = true) })
                 cacheMetaDao.upsert(CacheMetaEntity(metaKey, System.currentTimeMillis()))
                 Result.Success(list)
@@ -147,11 +144,12 @@ class UserRepository(
             servers = "",
             registrationDate = ""
         )
+        // Если поле передано явно (включая пустую строку ""), обновляем его — так контакты можно очистить
         val merged = current.copy(
             nickname = request.nickname ?: current.nickname,
             phone = request.phone ?: current.phone,
-            vkLink = request.vkLink ?: current.vkLink,
-            discord = request.discord ?: current.discord,
+            vkLink = if (request.vkLink != null) request.vkLink.ifBlank { null } else current.vkLink,
+            discord = if (request.discord != null) request.discord.ifBlank { null } else current.discord,
             servers = request.servers ?: current.servers,
             lastProfileUpdate = now.toString()
         )
@@ -168,10 +166,8 @@ class UserRepository(
                     )
                 )
                 cacheMetaDao.upsert(CacheMetaEntity(userCacheKey(userId), now))
-                eventLogger.log(userId, "profile_update", payload = dto.servers)
                 Result.Success(dto)
             } else {
-                // Не подменяем серверную ошибку (например, 400 по лимиту 14 дней) успехом
                 val message = parseServerErrorMessage(
                     response.errorBody()?.string(),
                     "Не удалось обновить профиль (${response.code()})"
@@ -181,7 +177,6 @@ class UserRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (_: IOException) {
-            // Офлайн-фоллбэк только при реальной потере сети
             userDao.upsert(
                 merged.toEntity(
                     passwordHash = old?.passwordHash,
@@ -190,7 +185,6 @@ class UserRepository(
                     isSynced = false
                 )
             )
-            eventLogger.log(userId, "profile_update_offline", payload = merged.servers)
             Result.Success(merged)
         } catch (e: Exception) {
             Result.Error(e.toUserMessage("Не удалось обновить профиль"))
@@ -210,7 +204,6 @@ class UserRepository(
 
     suspend fun uploadAvatar(userId: Long, file: File): Result<UserDto> {
         val old = userDao.getUser(userId)
-        eventLogger.log(userId, "avatar_upload", payload = file.name)
         return try {
             val requestBody = file.asRequestBody("image/*".toMediaTypeOrNull())
             val part = MultipartBody.Part.createFormData("file", file.name, requestBody)
@@ -252,8 +245,8 @@ class UserRepository(
                 UpdateUserRequest(
                     nickname = pending.nickname,
                     phone = pending.phone,
-                    vkLink = pending.vkLink,
-                    discord = pending.discord,
+                    vkLink = pending.vkLink.orEmpty(),
+                    discord = pending.discord.orEmpty(),
                     servers = pending.servers
                 )
             )

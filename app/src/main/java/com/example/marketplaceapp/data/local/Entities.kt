@@ -152,17 +152,6 @@ data class AppSettingEntity(
     val value: String
 )
 
-@Entity(tableName = "app_events")
-data class AppEventEntity(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val userId: Long,
-    val eventType: String,
-    val server: String? = null,
-    val category: String? = null,
-    val payload: String? = null,
-    val createdAt: Long = System.currentTimeMillis()
-)
-
 @Entity(tableName = "cache_meta")
 data class CacheMetaEntity(
     @PrimaryKey val key: String,

@@ -65,7 +65,6 @@ class SettingsViewModel(
         if (newPassword.length < MIN_PASSWORD_LENGTH) {
             val message = "Пароль минимум $MIN_PASSWORD_LENGTH символов"
             _uiState.update { it.copy(error = message) }
-            sendEffect(message)
             return
         }
 
@@ -88,7 +87,6 @@ class SettingsViewModel(
                 }
                 is Result.Error -> {
                     _uiState.update { it.copy(isLoading = false, error = result.message) }
-                    sendEffect(result.message)
                 }
             }
         }

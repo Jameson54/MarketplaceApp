@@ -15,15 +15,13 @@ import java.util.concurrent.atomic.AtomicLong
 
 class ChatRepository(
     private val api: ApiService,
-    private val chatDao: ChatDao,
-    private val eventLogger: AppEventLogger
+    private val chatDao: ChatDao
 ) {
 
     fun observeMessages(server: String): Flow<List<ChatMessageDto>> =
         chatDao.observeMessages(server).map { list -> list.map { it.toDto() } }
 
     suspend fun refreshMessages(server: String, userId: Long): Result<List<ChatMessageDto>> {
-        // Сначала пробуем доотправить сообщения, написанные в офлайне
         syncPendingMessages(server)
 
         return try {
@@ -40,11 +38,9 @@ class ChatRepository(
                         isMine = dto.userId == userId || mineIds.contains(dto.id ?: 0L)
                     )
                 }
-                // Если на сервере появились сообщения — актуализируем синхронизированную часть,
-                // сохраняя все локальные несинхронизированные сообщения.
-                if (syncedEntities.isNotEmpty()) {
-                    chatDao.replaceSyncedMessages(server, syncedEntities)
-                }
+                // Всегда заменяем синхронизированную часть (даже при пустом ответе сервера),
+                // при этом локальные несинхронизированные сообщения (isSynced = 0) сохраняются.
+                chatDao.replaceSyncedMessages(server, syncedEntities)
                 Result.Success(getCachedMessages(server))
             } else if (response.code() == 404) {
                 Result.Success(getCachedMessages(server))
@@ -76,7 +72,6 @@ class ChatRepository(
             isSynced = false
         )
         chatDao.insert(local)
-        eventLogger.log(userId, "chat_message_sent", server = server, payload = text)
 
         return try {
             val response = api.sendChatMessage(local.toDto())
@@ -93,7 +88,6 @@ class ChatRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (_: IOException) {
-            // При офлайне сообщение остаётся в Room с иконкой ожидания (isSynced = false)
             Result.Success(Unit)
         } catch (e: Exception) {
             Result.Error(e.toUserMessage())
@@ -114,6 +108,8 @@ class ChatRepository(
                     chatDao.upsertAll(
                         listOf(remote.toEntity(isSynced = true).copy(isMine = true))
                     )
+                } else if (response.code() in 400..499) {
+                    chatDao.deleteById(entity.id)
                 }
             } catch (e: CancellationException) {
                 throw e

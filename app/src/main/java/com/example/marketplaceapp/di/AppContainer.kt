@@ -4,7 +4,6 @@ import android.content.Context
 import com.example.marketplaceapp.data.SessionManager
 import com.example.marketplaceapp.data.api.RetrofitClient
 import com.example.marketplaceapp.data.local.MarketplaceDatabase
-import com.example.marketplaceapp.data.repository.AppEventLogger
 import com.example.marketplaceapp.data.repository.AuthRepository
 import com.example.marketplaceapp.data.repository.ChatRepository
 import com.example.marketplaceapp.data.repository.ListingRepository
@@ -17,7 +16,6 @@ class AppContainer(context: Context) {
     private val database = MarketplaceDatabase.get(context)
     private val api = RetrofitClient.apiService
     private val sessionManager = SessionManager(context)
-    private val eventLogger = AppEventLogger(database.eventDao())
 
     val mediaFileHelper = MediaFileHelper(context)
     val sessionRepository = SessionRepository(sessionManager)
@@ -25,32 +23,27 @@ class AppContainer(context: Context) {
     val settingsRepository = SettingsRepository(
         api = api,
         userDao = database.userDao(),
-        settingsDao = database.settingsDao(),
-        eventLogger = eventLogger
+        settingsDao = database.settingsDao()
     )
     val userRepository = UserRepository(
         api = api,
         userDao = database.userDao(),
         listingDao = database.listingDao(),
         cacheMetaDao = database.cacheMetaDao(),
-        eventLogger = eventLogger,
         mediaFileHelper = mediaFileHelper
     )
     val listingRepository = ListingRepository(
         api = api,
         listingDao = database.listingDao(),
         cacheMetaDao = database.cacheMetaDao(),
-        eventLogger = eventLogger,
         mediaFileHelper = mediaFileHelper
     )
     val chatRepository = ChatRepository(
         api = api,
-        chatDao = database.chatDao(),
-        eventLogger = eventLogger
+        chatDao = database.chatDao()
     )
     val authRepository = AuthRepository(
         api = api,
-        userDao = database.userDao(),
-        settingsRepository = settingsRepository
+        userDao = database.userDao()
     )
 }

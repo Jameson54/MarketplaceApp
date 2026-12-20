@@ -34,13 +34,13 @@
   - сообщения кешируются в Room и доступны офлайн, при наличии сети синхронизируются с сервером;
   - собственные сообщения визуально отличаются.
 - **Настройки**
-  - смена пароля с проверкой текущего пароля;
-  - смена пароля доступна не чаще одного раза в 14 дней (правило работает и офлайн).
+  - смена пароля с проверкой текущего пароля (требует подключения к сети, чтобы не расходиться с сервером);
+  - смена пароля доступна не чаще одного раза в 14 дней.
 - **Офлайн-first**
-  - профиль, объявления, сообщения чата, настройки и журнал событий хранятся в Room;
-  - при отсутствии сети показываются сохранённые данные, а изменения сохраняются локально.
+  - профиль, объявления, сообщения чата, настройки и метаданные TTL хранятся в Room (v4);
+  - при отсутствии сети показываются сохранённые данные, а созданные офлайн объявления и сообщения чата автоматически доотправляются при появлении сети.
 - **Оформление**
-  - новогодняя тема: snowfall-фон, праздничные заголовки, цветовая схема.
+  - тёмная игровая тема Obsidian Gold (вдохновлённая Hassle Online), собственный набор векторных иконок `AppIcons` без эмодзи, Bento-карточки статистики.
 
 ---
 
@@ -199,7 +199,7 @@ const val BASE_URL = "http://10.0.2.2:8080/"
 
 Готовый файл: `app/build/outputs/apk/debug/app-debug.apk`.
 
-> После обновления приложения с прежней версии локальная БД Room пересоздаётся (версия схемы 3, `fallbackToDestructiveMigration`), поэтому старый локальный кеш будет очищен.
+> После обновления приложения с прежней версии локальная БД Room пересоздаётся (версия схемы 4, `fallbackToDestructiveMigration`), поэтому старый локальный кеш будет очищен.
 
 ---
 
@@ -222,9 +222,41 @@ const val BASE_URL = "http://10.0.2.2:8080/"
 | POST | `/api/chat/messages` | отправка сообщения |
 | POST | `/api/media/upload` | загрузка фото/видео для объявления |
 
-Аутентификация упрощённая (без токенов): сервер проверяет логин и пароль и возвращает профиль пользователя с его `userId`. Пароли хранятся в виде SHA-256-хеша. Это учебный проект, а не production-решение: не выставляйте backend в открытый интернет без добавления полноценной авторизации.
+Аутентификация упрощённая (без токенов): сервер проверяет логин и пароль и возвращает профиль пользователя с его `userId`. Пароли хранятся в виде SHA-256-хеша (офлайн-вход по локальному хешу — осознанное учебное упрощение; не выставляйте backend в открытый интернет без полноценной авторизации и BCrypt).
 
-Чат хранится в памяти backend-процесса (после перезапуска сервера история чата на сервере очищается, но остаётся в локальном кеше приложения). Загруженные файлы сохраняются в `backend/uploads`.
+История чата сохраняется в БД (`chat_messages` в PostgreSQL / локальной H2) и кэшируется в Room на клиенте. Загруженные файлы сохраняются в `backend/uploads`.
+
+---
+
+## Архитектура и соответствие критериям оценки
+
+```text
+Compose UI (Screens + Components)
+        │  collectAsStateWithLifecycle() / onEvent(Event)
+        ▼
+ViewModel (UiState data class + StateFlow + viewModelScope)
+        │  только репозитории (Single Source of Truth)
+        ▼
+Repository (cache-first + TTL 2 мин + syncPending + Result<T>)
+     ├── Room (users, listings, chat_messages, app_settings, cache_meta)
+     ├── DataStore Preferences (SessionManager)
+     └── Retrofit 2 + OkHttp (ApiService → Spring Boot REST API)
+```
+
+| Критерий | Где смотреть в коде |
+|---|---|
+| **1. MVVM, UiState, Event, Repository** | `create/CreateViewModel.kt`, `profile/EditProfileViewModel.kt`, `listings/ListingsViewModel.kt`, `data/repository/*Repository.kt`, `di/AppContainer.kt` |
+| **2. Retrofit, Coroutines, Result, ошибки/загрузка** | `data/api/ApiService.kt`, `data/api/RetrofitClient.kt`, `data/Result.kt`, `data/NetworkError.kt`, проброс `CancellationException` во всех репозиториях |
+| **3. StateFlow, поворот экрана, Navigation** | `collectAsStateWithLifecycle()` во всех экранах; `ViewModel` + `rememberSaveable`; `navigation/Screen.kt` (аргументы типизированы через `navArgument`/`NavType.LongType` и `NavType.StringType`), `MainActivity.kt` (`saveState`/`restoreState`) |
+| **4. Кэш, офлайн-режим, TTL и синхронизация** | `data/local/MarketplaceDatabase.kt` (v4), `Daos.kt` (`replaceSynced*`, `CacheMetaDao`), `ListingRepository.kt` (`refreshServerListings`, `syncPendingListings`), `ChatRepository.kt`, `data/SessionManager.kt` |
+| **5. Качество UI/UX, компоненты, тесты** | `ui/components/Common.kt`, `ListingCard.kt`, `ui/icons/AppIcons.kt`, `ui/theme/*`, 17 unit-тестов в `app/src/test/...` (`./gradlew :app:testDebugUnitTest`) |
+
+### Сценарий демонстрации на защите (3–4 минуты)
+1. Запустить backend (`./backend/start_backend.sh --local` или с PostgreSQL) и открыть приложение.
+2. Зарегистрироваться (или войти), показать главный экран с Bento-статистикой и каталог по серверам/категориям.
+3. Создать объявление с фото (показать превью и форму через `CreateUiState`), повернуть экран — данные формы и раскрытые карточки сохраняются.
+4. Остановить backend: перезапустить приложение → профиль, каталог и чат открываются из Room с офлайн-плашкой; создать объявление без сети → оно сохраняется в Room (`isSynced = false`).
+5. Снова запустить backend и нажать «Обновить» → офлайн-объявление автоматически синхронизируется с сервером (`syncPendingListings`), а чат подгружает историю из БД.
 
 ---
 
