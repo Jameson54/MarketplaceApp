@@ -40,12 +40,10 @@ class ListingRepositoryTest {
         assertEquals(1, api.getServerListingsCalls)
         assertEquals(2, dao.getServerListings("01", PropertyCategories.HOUSE).size)
 
-        // Повторный вызов в пределах TTL не должен обращаться к сети
         val cached = repo.refreshServerListings("01", PropertyCategories.HOUSE, force = false)
         assertTrue(cached is Result.Success)
         assertEquals(1, api.getServerListingsCalls)
 
-        // При force = true и удалении объявления #2 на сервере оно должно исчезнуть из кэша
         api.serverListings = listOf(sampleDto(id = 1L, title = "Дом 1"))
         val forced = repo.refreshServerListings("01", PropertyCategories.HOUSE, force = true)
         assertTrue(forced is Result.Success)
@@ -67,7 +65,6 @@ class ListingRepositoryTest {
         assertEquals(1, stored.size)
         assertTrue(stored.first().id < 0L)
 
-        // Сеть вернулась — синхронизируем отложенную запись
         api.failNetworkOnCreate = false
         api.nextCreatedId = 77L
         repo.syncPendingListings()
@@ -93,7 +90,6 @@ class ListingRepositoryTest {
 
         val result = repo.deleteListing(55L)
         assertTrue(result is Result.Error)
-        // Запись не удалена из Room, чтобы не «воскресать» после появления сети
         assertEquals(1, dao.getUserListings(10L).size)
     }
 

@@ -100,7 +100,6 @@ class EditProfileViewModel(
         viewModelScope.launch {
             _uiState.update { it.copy(isSaving = true, error = null, isSuccess = false) }
 
-            // Передаём пустую строку "" явно (не null), чтобы пользователь мог очистить VK / Discord
             val request = UpdateUserRequest(
                 nickname = state.nickname.trim(),
                 phone = state.phone.trim(),

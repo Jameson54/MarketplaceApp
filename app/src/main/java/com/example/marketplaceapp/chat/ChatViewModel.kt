@@ -42,7 +42,6 @@ class ChatViewModel(
 
         val parsed = parseServers(servers)
         val currentSelected = _uiState.value.selectedServer
-        // Сохраняем текущий выбранный сервер при повороте экрана, если он остаётся в списке доступных
         val nextSelected = if (currentSelected in parsed) {
             currentSelected
         } else {
@@ -104,7 +103,6 @@ class ChatViewModel(
         refreshJob = viewModelScope.launch {
             when (val result = chatRepository.refreshMessages(server, userId)) {
                 is Result.Success -> {
-                    // Сообщения приходят реактивно из Room Flow (SSOT), включая офлайн-сообщения
                     if (_uiState.value.selectedServer == server) {
                         _uiState.update {
                             it.copy(

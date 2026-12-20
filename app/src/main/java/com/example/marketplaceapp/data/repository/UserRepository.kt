@@ -144,7 +144,6 @@ class UserRepository(
             servers = "",
             registrationDate = ""
         )
-        // Если поле передано явно (включая пустую строку ""), обновляем его — так контакты можно очистить
         val merged = current.copy(
             nickname = request.nickname ?: current.nickname,
             phone = request.phone ?: current.phone,
@@ -263,7 +262,6 @@ class UserRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            // Оставим isSynced = false до следующей попытки
         }
     }
 

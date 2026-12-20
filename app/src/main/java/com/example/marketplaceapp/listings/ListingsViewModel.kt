@@ -71,7 +71,6 @@ class ListingsViewModel(
             _uiState.update { it.copy(isLoading = true, error = null, isOffline = false) }
             when (val result = listingRepository.refreshServerListings(server, category, force = force)) {
                 is Result.Success -> {
-                    // Список приходит реактивно из Room Flow (SSOT), здесь обновляем только флаги состояния
                     _uiState.update { it.copy(isLoading = false, isOffline = false, error = null) }
                 }
                 is Result.Error -> {

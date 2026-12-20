@@ -38,8 +38,6 @@ class ChatRepository(
                         isMine = dto.userId == userId || mineIds.contains(dto.id ?: 0L)
                     )
                 }
-                // Всегда заменяем синхронизированную часть (даже при пустом ответе сервера),
-                // при этом локальные несинхронизированные сообщения (isSynced = 0) сохраняются.
                 chatDao.replaceSyncedMessages(server, syncedEntities)
                 Result.Success(getCachedMessages(server))
             } else if (response.code() == 404) {

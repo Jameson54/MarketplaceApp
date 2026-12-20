@@ -55,7 +55,6 @@ fun StreetCanvasBackground(
                 radius = size.width * 1.15f
             )
         )
-        // Тонкие диагональные линии текстуры в верхней части
         val step = 36.dp.toPx()
         val lineColor = Color.White.copy(alpha = 0.025f)
         val limit = size.height * 0.45f
@@ -450,7 +449,6 @@ fun SectionCard(
                         style = MaterialTheme.typography.titleSmall,
                         color = TextPrimary
                     )
-                    // Акцентная полоса-штрих под заголовком
                     Canvas(
                         modifier = Modifier
                             .padding(top = 3.dp)

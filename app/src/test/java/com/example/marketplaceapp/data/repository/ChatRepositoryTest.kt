@@ -24,7 +24,6 @@ class ChatRepositoryTest {
         val api = FakeChatApi()
         val repo = ChatRepository(api, dao)
 
-        // В Room есть одно синхронизированное сообщение и одно локальное офлайн-сообщение
         dao.insert(
             ChatMessageEntity(
                 id = 100L, server = "01", userId = 1L, senderNickname = "A",
@@ -38,7 +37,6 @@ class ChatRepositoryTest {
             )
         )
 
-        // При отправке pending-сообщений сеть ещё падает, а getChatMessages возвращает пустой список
         api.failSend = true
         api.remoteMessages = emptyList()
 

@@ -93,7 +93,6 @@ class AuthRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (_: IOException) {
-            // Офлайн-вход срабатывает строго при потере сети (IOException), а не при любой ошибке парсинга
             if (local?.passwordHash == hash) {
                 Result.Success(AuthResponse(true, "Вход выполнен (офлайн)", local.toDto()))
             } else {

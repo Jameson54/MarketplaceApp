@@ -63,7 +63,6 @@ fun ListingCard(
         border = BorderStroke(1.dp, CarbonBorder)
     ) {
         Row(modifier = Modifier.height(IntrinsicSize.Min)) {
-            // Цветная вертикальная полоса категории по левому краю
             Box(
                 modifier = Modifier
                     .width(4.dp)
@@ -91,7 +90,6 @@ fun ListingCard(
                             modifier = Modifier.fillMaxSize(),
                             contentScale = ContentScale.Crop
                         )
-                        // Тёмный нижний градиент + золотой бейдж цены поверх фото
                         Box(
                             modifier = Modifier
                                 .fillMaxWidth()

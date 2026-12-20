@@ -126,7 +126,6 @@ class ListingRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (_: IOException) {
-            // При отсутствии сети оставляем запись в Room с isSynced = false для будущей синхронизации
             Result.Success(localDto)
         } catch (e: Exception) {
             listingDao.deleteById(tempId)
@@ -177,7 +176,6 @@ class ListingRepository(
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            // Просмотр — вспомогательная метрика, не ломаем UI при офлайне
         }
     }
 
@@ -243,7 +241,6 @@ class ListingRepository(
                     listingDao.deleteById(entity.id)
                     listingDao.upsert(remote.toEntity(isSynced = true))
                 } else if (response.code() in 400..499) {
-                    // Запись отклонена сервером (4xx) — убираем из очереди, чтобы не крутить бесконечно
                     listingDao.deleteById(entity.id)
                 }
             } catch (e: CancellationException) {

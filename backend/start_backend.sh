@@ -4,6 +4,13 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
 
+# Освобождаем порт 8080, если на нём остался старый экземпляр backend
+OLD_PIDS="$(lsof -ti :8080 2>/dev/null || true)"
+if [ -n "$OLD_PIDS" ]; then
+  kill $OLD_PIDS 2>/dev/null || true
+  sleep 1
+fi
+
 if [ "${1:-}" = "--local" ]; then
   ./gradlew bootJar
   exec java -jar build/libs/backend-0.0.1-SNAPSHOT.jar --spring.profiles.active=local
