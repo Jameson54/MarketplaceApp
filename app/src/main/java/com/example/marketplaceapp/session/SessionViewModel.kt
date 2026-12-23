@@ -32,7 +32,16 @@ class SessionViewModel(
     private var profileJob: Job? = null
 
     init {
+        observeSessionExpiry()
         restoreSession()
+    }
+
+    private fun observeSessionExpiry() {
+        viewModelScope.launch {
+            userRepository.sessionExpired.collect {
+                logout()
+            }
+        }
     }
 
     private fun restoreSession() {
@@ -51,6 +60,10 @@ class SessionViewModel(
                 )
             }
             observeProfile(savedId)
+            // Проверяем, что пользователь из сохранённой сессии ещё существует на сервере.
+            // Если сервер вернёт 404, UserRepository.sessionExpired сбросит сессию (см. observeSessionExpiry).
+            // При отсутствии сети ошибка не содержит кода 404, поэтому офлайн-вход продолжает работать.
+            userRepository.refreshUser(savedId, force = true)
         }
     }
 

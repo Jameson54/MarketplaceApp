@@ -16,6 +16,9 @@ import com.example.marketplaceapp.data.toUserMessage
 import com.example.marketplaceapp.util.MediaFileHelper
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.map
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
 import okhttp3.MultipartBody
@@ -31,6 +34,14 @@ class UserRepository(
     private val cacheMetaDao: CacheMetaDao,
     private val mediaFileHelper: MediaFileHelper? = null
 ) {
+
+    /**
+     * Срабатывает, когда сервер сообщает, что текущего пользователя больше нет (404).
+     * Нужно, чтобы приложение сбросило устаревшую сессию и вернуло экран входа,
+     * а не показывало ложный офлайн-режим.
+     */
+    private val _sessionExpired = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    val sessionExpired: SharedFlow<Unit> = _sessionExpired.asSharedFlow()
 
     fun observeUser(userId: Long): Flow<UserDto?> =
         userDao.observeUser(userId).map { it?.toDto() }
@@ -81,6 +92,7 @@ class UserRepository(
                 cacheMetaDao.upsert(CacheMetaEntity(metaKey, System.currentTimeMillis()))
                 Result.Success(dto)
             } else {
+                if (response.code() == 404) _sessionExpired.tryEmit(Unit)
                 val message = parseServerErrorMessage(
                     response.errorBody()?.string(),
                     "Профиль не найден"
@@ -108,6 +120,7 @@ class UserRepository(
                 cacheMetaDao.upsert(CacheMetaEntity(metaKey, System.currentTimeMillis()))
                 Result.Success(list)
             } else {
+                if (response.code() == 404) _sessionExpired.tryEmit(Unit)
                 val message = parseServerErrorMessage(
                     response.errorBody()?.string(),
                     "Ошибка загрузки: ${response.code()}"
@@ -167,6 +180,7 @@ class UserRepository(
                 cacheMetaDao.upsert(CacheMetaEntity(userCacheKey(userId), now))
                 Result.Success(dto)
             } else {
+                if (response.code() == 404) _sessionExpired.tryEmit(Unit)
                 val message = parseServerErrorMessage(
                     response.errorBody()?.string(),
                     "Не удалось обновить профиль (${response.code()})"
@@ -219,6 +233,7 @@ class UserRepository(
                 cacheMetaDao.upsert(CacheMetaEntity(userCacheKey(userId), System.currentTimeMillis()))
                 Result.Success(dto)
             } else {
+                if (response.code() == 404) _sessionExpired.tryEmit(Unit)
                 val message = parseServerErrorMessage(
                     response.errorBody()?.string(),
                     "Ошибка загрузки аватара: ${response.code()}"
